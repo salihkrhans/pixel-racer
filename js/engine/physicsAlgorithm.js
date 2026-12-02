@@ -286,7 +286,11 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
     driveForceN = (engineTorqueNm * totalRatio * v.drivetrainEfficiency) / v.tireRadiusM;
   }
 
-  const weightTransferFactor = 1 + clamp(car.accelerationMs2 / 36, 0, 0.14);
+  // Dynamic weight transfer: RWD/AWD gains rear load under acceleration; FWD slightly unloads front axle
+  const weightTransferFactor =
+    v.drivetrain === "FWD"
+      ? 1 - clamp(car.accelerationMs2 / 95, 0, 0.08)
+      : 1 + clamp(car.accelerationMs2 / 36, 0, 0.14);
   const maxTractionForceN = car.tireMu * v.massKg * trackCfg.gravity * weightTransferFactor;
 
   let effectiveTractionN = driveForceN;

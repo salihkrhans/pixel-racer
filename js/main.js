@@ -531,6 +531,8 @@ function flashButton(btn) {
 function bindHoldButton(btn, actionKey) {
   const activeSet = pointerHoldMap[actionKey];
 
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     activeSet.add(e.pointerId);
@@ -555,6 +557,7 @@ function bindHoldButton(btn, actionKey) {
 }
 
 function bindTapButton(btn, handler) {
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     handler();

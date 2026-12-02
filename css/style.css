@@ -474,6 +474,17 @@ canvas {
   color: #38bdf8;
 }
 
+.garage-car-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 3px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
 .demo-badge {
   font-size: 10px;
   font-weight: 700;
@@ -690,6 +701,7 @@ canvas {
 }
 
 .option-card {
+  min-width: 0;
   background: var(--bg-card);
   border: 2px solid var(--border-dim);
   border-radius: 4px;
@@ -993,7 +1005,7 @@ canvas {
 
 #gameCanvas {
   display: block;
-  width: min(100%, calc((100dvh - 144px) * 16 / 9));
+  width: min(100%, calc((100dvh - 228px) * 16 / 9));
   max-width: 100%;
   max-height: 100%;
   aspect-ratio: 16 / 9;
@@ -1007,22 +1019,46 @@ canvas {
   width: 100%;
   max-width: 960px;
   flex: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(140px, 210px) minmax(110px, 1fr) minmax(140px, 210px);
   align-items: stretch;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  touch-action: none;
 }
 
-.ctrl-group {
+.ctrl-col {
   display: flex;
-  flex: 1 1 0;
+  flex-direction: column;
   gap: 6px;
+  min-width: 0;
+}
+
+.ctrl-col-center {
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.ctrl-col-center .util-btn {
+  width: 100%;
+  max-width: 170px;
+  min-height: 40px;
+  flex: 0 0 auto;
+}
+
+.ctrl-col-left .ctrl-btn {
+  flex: 1 1 0;
+  min-height: 46px;
+}
+
+.ctrl-col-right .pedal-btn {
+  flex: 1 1 0;
+  min-height: 72px;
 }
 
 .ctrl-btn {
-  flex: 1 1 0;
-  min-height: 52px;
-  padding: 6px 6px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
   border: 2px solid var(--border-dim);
   border-radius: 4px;
   background: var(--bg-panel);
@@ -1268,6 +1304,28 @@ canvas {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .option-card {
+    padding: 7px 8px;
+  }
+
+  .card-title {
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .card-desc {
+    font-size: 10px;
+  }
+
+  .demo-badge {
+    display: none;
+  }
+
   .garage-stats-strip {
     display: none;
   }
@@ -1292,26 +1350,32 @@ canvas {
 
   .game-shell {
     padding: 6px;
-    gap: 6px;
+    gap: 8px;
+    justify-content: space-between;
   }
 
   #gameCanvas {
-    width: min(100%, calc((100dvh - 134px) * 16 / 9));
+    width: min(100%, calc((100dvh - 290px) * 16 / 9));
   }
 
   .controls-bar {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(112px, 1fr) minmax(84px, 0.72fr) minmax(112px, 1fr);
     gap: 6px;
   }
 
-  .ctrl-group {
-    flex: 1 1 100%;
-    gap: 6px;
+  .ctrl-col-left .ctrl-btn {
+    min-height: 54px;
+    padding: 4px 6px;
   }
 
-  .ctrl-btn {
-    min-height: 42px;
-    padding: 4px 5px;
+  .ctrl-col-right .pedal-btn {
+    min-height: 84px;
+    padding: 6px;
+  }
+
+  .ctrl-col-center .util-btn {
+    min-height: 38px;
+    padding: 4px;
   }
 
   .btn-label {

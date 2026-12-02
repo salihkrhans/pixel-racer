@@ -35,6 +35,7 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
   const careerCrewGridEl = document.getElementById("careerCrewGrid");
   const careerActiveSummaryEl = document.getElementById("careerActiveSummary");
   const garageCashEl = document.getElementById("garageCash");
+  const garageHeaderCarEl = document.getElementById("garageHeaderCar");
   const statHpEl = document.getElementById("statHp");
   const statMassEl = document.getElementById("statMass");
   const statGripEl = document.getElementById("statGrip");
@@ -107,6 +108,7 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
 
     menuCashEl.textContent = formatCurrency(garageState.cash);
     garageCashEl.textContent = formatCurrency(garageState.cash);
+    if (garageHeaderCarEl) garageHeaderCarEl.textContent = chassis.name;
     statHpEl.textContent = `${build.stats.maxHp} HP`;
     statMassEl.textContent = `${build.stats.massKg} kg`;
     statGripEl.textContent = `${build.stats.peakMu.toFixed(2)} μ`;
@@ -252,10 +254,16 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
           if (!trySpend(c.price)) return;
           garageState.ownedChassis.push(c.id);
           garageState.selectedChassis = c.id;
+          if (c.defaultVisuals) {
+            Object.assign(garageState.visuals, c.defaultVisuals);
+          }
           dyno.hasResult = false;
           commitChange(`${c.name} satın alındı!`);
         } else if (!selected) {
           garageState.selectedChassis = c.id;
+          if (c.defaultVisuals) {
+            Object.assign(garageState.visuals, c.defaultVisuals);
+          }
           dyno.hasResult = false;
           commitChange(`${c.name} seçildi.`);
         }
@@ -905,6 +913,7 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
         rollerAngle: preview.rollerAngleRad,
         carCenterX: 420,
         scale: 2.5,
+        drivetrain: build.visual.drivetrain,
         environment: env
       });
 
@@ -937,15 +946,17 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
 
       // Subtle live RPM/Chassis pill on top-left of garage canvas
       const chassis = CHASSIS_CATALOG.find((c) => c.id === garageState.selectedChassis) || CHASSIS_CATALOG[0];
+      const pillText = `${chassis.name}  |  ${Math.round(preview.rpm)} RPM`;
+      garageCtx.font = "bold 11px Consolas, monospace";
+      const pillW = Math.max(200, Math.round(garageCtx.measureText(pillText).width + 20));
       garageCtx.fillStyle = "rgba(11, 17, 32, 0.8)";
-      garageCtx.fillRect(10, 10, 215, 24);
+      garageCtx.fillRect(10, 10, pillW, 24);
       garageCtx.strokeStyle = "#263450";
       garageCtx.lineWidth = 1;
-      garageCtx.strokeRect(10.5, 10.5, 214, 23);
+      garageCtx.strokeRect(10.5, 10.5, pillW - 1, 23);
       garageCtx.fillStyle = "#e2e8f0";
-      garageCtx.font = "bold 11px Consolas, monospace";
       garageCtx.textAlign = "left";
-      garageCtx.fillText(`${chassis.name}  |  ${Math.round(preview.rpm)} RPM`, 18, 26);
+      garageCtx.fillText(pillText, 18, 26);
     }
   }
 

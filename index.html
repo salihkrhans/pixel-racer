@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Gece Vitesi: Pixel Drag</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -64,6 +64,7 @@
       <header class="garage-header">
         <div class="garage-title-group">
           <h2>GARAJ &amp; AYAR</h2>
+          <span id="garageHeaderCar" class="garage-car-pill">90'lar JDM Hatchback</span>
           <span id="demoBadge" class="demo-badge">DEMO SÜRÜMÜ • TÜM ARAÇLAR VE PARÇALAR AÇIK</span>
           <span id="garageToast" class="garage-toast" aria-live="polite"></span>
         </div>
@@ -165,46 +166,49 @@
       </div>
 
       <nav class="controls-bar" aria-label="Yarış Kontrolleri">
-        <div class="ctrl-group">
-          <button id="btnBrake" class="ctrl-btn btn-brake" type="button" data-action="brake">
-            <span class="btn-label">Fren</span>
-            <span class="btn-key">S / ↓</span>
-          </button>
-          <button id="btnThrottle" class="ctrl-btn btn-gas" type="button" data-action="throttle">
-            <span class="btn-label">Gaz</span>
-            <span class="btn-key">W / ↑</span>
-          </button>
-        </div>
-
-        <div class="ctrl-group">
-          <button id="btnShiftDown" class="ctrl-btn btn-shift" type="button" data-action="shiftDown">
-            <span class="btn-label">Vites -</span>
-            <span class="btn-key">Q / ←</span>
-          </button>
+        <!-- SOL TARAF KONTROL SÜTUNU: VİTES + -> VİTES - -> NOS -->
+        <div class="ctrl-col ctrl-col-left" aria-label="Sol Kontrol Sütunu">
           <button id="btnShiftUp" class="ctrl-btn btn-shift" type="button" data-action="shiftUp">
-            <span class="btn-label">Vites +</span>
+            <span class="btn-label">VİTES + ▲</span>
             <span class="btn-key">E / →</span>
           </button>
-        </div>
-
-        <div class="ctrl-group">
+          <button id="btnShiftDown" class="ctrl-btn btn-shift" type="button" data-action="shiftDown">
+            <span class="btn-label">VİTES - ▼</span>
+            <span class="btn-key">Q / ←</span>
+          </button>
           <button id="btnNos" class="ctrl-btn btn-nos" type="button" data-action="nos">
             <span class="btn-label">NOS</span>
             <span class="btn-key">SPACE</span>
           </button>
-          <button id="btnRestart" class="ctrl-btn btn-restart" type="button" data-action="restart">
+        </div>
+
+        <!-- ORTA YARDIMCI SÜTUN -->
+        <div class="ctrl-col ctrl-col-center" aria-label="Yarış Menü Kontrolleri">
+          <button id="btnRestart" class="ctrl-btn btn-restart util-btn" type="button" data-action="restart">
             <span class="btn-label">Yeni Yarış</span>
             <span class="btn-key">R</span>
           </button>
-          <button id="btnRaceGarage" class="ctrl-btn btn-menu-return" type="button" data-action="garage">
+          <button id="btnRaceGarage" class="ctrl-btn btn-menu-return util-btn" type="button" data-action="garage">
             <span class="btn-label">Garaj / Menü</span>
             <span class="btn-key">ESC</span>
+          </button>
+        </div>
+
+        <!-- SAĞ TARAF KONTROL SÜTUNU: GAZ -> FREN -->
+        <div class="ctrl-col ctrl-col-right" aria-label="Sağ Kontrol Sütunu">
+          <button id="btnThrottle" class="ctrl-btn btn-gas pedal-btn" type="button" data-action="throttle">
+            <span class="btn-label">GAZ</span>
+            <span class="btn-key">W / ↑</span>
+          </button>
+          <button id="btnBrake" class="ctrl-btn btn-brake pedal-btn" type="button" data-action="brake">
+            <span class="btn-label">FREN</span>
+            <span class="btn-key">S / ↓</span>
           </button>
         </div>
       </nav>
     </main>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

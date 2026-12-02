@@ -182,6 +182,29 @@ export const CHASSIS_GEOMETRY = {
       { x0: 97, x1: 119, y: 28, h: 2 },
       { x0: 16, x1: 116, y: 31, h: 1 }
     ]
+  },
+
+  // 9. Fiat Linea (Reference-accurate late-2000s European 4-door sedan: sweeping arched roofline,
+  // high trunk with integrated lip, rising shoulder line, chrome trim, almond headlights, multi-spoke alloys)
+  fiat_linea: {
+    rearWheelX: 32,
+    frontWheelX: 95,
+    rearWheelR: 9.5,
+    frontWheelR: 9.5,
+    bodyLeft: 11,
+    bodyRight: 117,
+    spoilerAnchor: { x: 14, y: 21, roofMounted: false },
+    fmicBox: { x: 106, y: 34, w: 10, h: 5 },
+    exhaustAnchor: { x: 11, y: 39 },
+    headlight: { x: 108, y: 28, w: 7, h: 3 },
+    taillight: { x: 11, y: 23, w: 7, h: 5 },
+    specularSurfaces: [
+      { x0: 13, x1: 27, y: 22, h: 2 },
+      { x0: 43, x1: 66, y: 14, h: 2 },
+      { x0: 68, x1: 83, y: 18, h: 4, isGlass: true },
+      { x0: 84, x1: 111, y: 26, h: 2 },
+      { x0: 18, x1: 105, y: 28, h: 1 }
+    ]
   }
 };
 
@@ -572,7 +595,7 @@ function drawChassisSilhouette(ctx, chassisId, paint, tint, rideHeight) {
     ctx.fillRect(73, 22, 6, 3);
     ctx.fillStyle = paint.highlight;
     ctx.fillRect(74, 22, 4, 1);
-  } else {
+  } else if (chassisId === "super_hyper") {
     // 8. Ortadan Motorlu Süper Spor: Radically distinct cab-forward mid-engine wedge!
     // Short steep pointed nose, forward-pushed canopy, huge carved side air intake scoop, long louvered rear engine deck
     drawFilledPolygon(
@@ -631,6 +654,133 @@ function drawChassisSilhouette(ctx, chassisId, paint, tint, rideHeight) {
     ctx.fillRect(82, 22, 6, 3);
     ctx.fillStyle = paint.highlight;
     ctx.fillRect(83, 22, 4, 1);
+  } else if (chassisId === "fiat_linea") {
+    // 9. Fiat Linea: Reference-accurate side profile!
+    // Flowing single-arc roofline from raked windshield sweeping back into high trunk with subtle integrated lip
+    drawFilledPolygon(
+      ctx,
+      [
+        [11, 40],
+        [11, 24],
+        [12, 21], // Subtle integrated trunk lip edge
+        [16, 22],
+        [27, 22], // Sweeping C-pillar meets high rear deck smoothly
+        [37, 16],
+        [46, 14],
+        [65, 14],
+        [75, 17],
+        [85, 25], // Steeply raked windshield base
+        [111, 27], // Sloped curved hood
+        [117, 32],
+        [117, 40]
+      ],
+      paint.body,
+      outline
+    );
+
+    // Lower body shade & clean rocker sill
+    ctx.fillStyle = paint.shade;
+    ctx.fillRect(12, 34, 104, 5);
+    ctx.fillStyle = darkTrim;
+    ctx.fillRect(11, 39, 106, 2);
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(43, 38, 41, 1);
+
+    // Specular metallic highlights on flowing arched roof, high trunk lip & sloped hood
+    ctx.fillStyle = paint.highlight;
+    ctx.fillRect(45, 14, 21, 2);
+    ctx.fillRect(13, 22, 14, 2);
+    ctx.fillRect(86, 26, 24, 2);
+
+    // Rising shoulder character line (front y=29 rising cleanly to high rear y=24)
+    ctx.strokeStyle = paint.highlight;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(104, 29.5);
+    ctx.lineTo(20, 24.5);
+    ctx.stroke();
+
+    // Swept-back large almond/triangular white headlight extending along front fender
+    drawFilledPolygon(
+      ctx,
+      [[102, 27], [113, 28], [115, 31], [106, 30]],
+      "#f1f5f9",
+      "rgba(15, 23, 42, 0.45)"
+    );
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(106, 28, 6, 2);
+
+    // Lower bumper fog light recess (sis farı girintisi) just behind front grille opening
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(101, 34, 5, 4);
+    ctx.fillStyle = "#fef9c3";
+    ctx.fillRect(102, 35, 2, 2);
+
+    // Upper chrome-accented nose grille strip & small red Fiat badge
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(113, 31, 4, 3);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(114, 32, 3, 1);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(115, 31, 2, 2);
+
+    // Curved 4-door greenhouse: Rear door glass + Black B-pillar + Front door glass + Small A-pillar quarter glass (kelebek camı)
+    drawFilledPolygon(ctx, [[30, 23], [38, 17], [47, 16], [53, 16], [53, 24]], tint.fill);
+    drawFilledPolygon(ctx, [[56, 24], [56, 16], [65, 16], [73, 18], [73, 25]], tint.fill);
+    drawFilledPolygon(ctx, [[75, 25], [75, 19], [83, 25]], tint.fill); // Small front kelebek camı
+
+    // Black B-pillar & A-pillar divider
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(53, 15, 3, 9);
+    ctx.fillRect(73, 18, 2, 7);
+
+    // Thin dark window rain visor (rüzgarlık) along the top edge of side windows!
+    ctx.fillStyle = "#0b101c";
+    ctx.fillRect(39, 16, 14, 2);
+    ctx.fillRect(56, 16, 14, 2);
+    ctx.fillRect(69, 17, 5, 1);
+
+    // Diagonal window glass reflections
+    ctx.fillStyle = tint.shine;
+    ctx.fillRect(41, 18, 6, 2);
+    ctx.fillRect(59, 18, 7, 2);
+    ctx.fillRect(76, 22, 3, 1);
+
+    // 4-door panel seams & trunk/hood seams
+    ctx.fillStyle = seam;
+    ctx.fillRect(21, 23, 1, 8);
+    ctx.fillRect(36, 24, 1, 14);
+    ctx.fillRect(54, 24, 1, 14);
+    ctx.fillRect(79, 25, 1, 13);
+    ctx.fillRect(86, 26, 1, 7);
+
+    // BRIGHT HORIZONTAL CHROME SIDE MOLDING STRIP (yan koruma çıtası) along both doors!
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(39, 32, 43, 2);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(39, 33, 43, 1);
+
+    // Chrome door handles (rear & front)
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(41, 26, 5, 2);
+    ctx.fillRect(59, 27, 5, 2);
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(42, 26, 4, 1);
+    ctx.fillRect(60, 27, 4, 1);
+
+    // Thin chrome accent strip along rear bumper!
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(11, 34, 10, 1);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(11, 35, 10, 1);
+
+    // Body-colored side mirror at A-pillar base
+    ctx.fillStyle = paint.shade;
+    ctx.fillRect(74, 22, 6, 3);
+    ctx.fillStyle = paint.body;
+    ctx.fillRect(75, 22, 5, 2);
+    ctx.fillStyle = paint.highlight;
+    ctx.fillRect(75, 22, 4, 1);
   }
 
   // Deep wheel arch wells calibrated to each chassis's exact wheel centers & radii
@@ -1076,7 +1226,22 @@ function drawWheel(ctx, cx, cy, r, angleRad, rimStyle, rimColor, rideHeight, bra
   ctx.arc(x, y, rimR, 0, Math.PI * 2);
   ctx.stroke();
 
-  if (rimStyle === "six_spoke") {
+  if (rimStyle === "multi_spoke") {
+    // 10-spoke silver OEM multi-spoke alloy wheel (Fiat Linea factory alloy style)
+    ctx.strokeStyle = rimColor.main;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 10; i++) {
+      const a = angleRad + (i * Math.PI) / 5;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 1.4, y + Math.sin(a) * 1.4);
+      ctx.lineTo(x + Math.cos(a) * (rimR - 0.5), y + Math.sin(a) * (rimR - 0.5));
+      ctx.stroke();
+    }
+    ctx.fillStyle = rimColor.lip;
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillStyle = rimColor.dark;
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  } else if (rimStyle === "six_spoke") {
     ctx.strokeStyle = rimColor.main;
     ctx.lineWidth = 1.4;
     for (let i = 0; i < 6; i++) {
@@ -1226,9 +1391,10 @@ export function drawPixelCar(ctx, visualSpec, state = {}, options = {}) {
     ctx.restore();
   }
 
-  // 3. Multi-puff Tire Smoke behind rear tire
+  // 3. Multi-puff Tire Smoke behind driven tire (front wheel for FWD, rear wheel for RWD/AWD)
   if (smokeIntensity > 0.05) {
-    drawTireSmoke(ctx, geom.rearWheelX, LOCAL_GROUND_Y, smokeIntensity, clockSec);
+    const drivenWheelX = visualSpec.drivetrain === "FWD" ? geom.frontWheelX : geom.rearWheelX;
+    drawTireSmoke(ctx, drivenWheelX, LOCAL_GROUND_Y, smokeIntensity, clockSec);
   }
 
   // 4. Suspended Chassis Body

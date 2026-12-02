@@ -147,8 +147,10 @@ export function formatCurrency(amount) {
 }
 
 export function resolveVisualSpec(visuals, chassisId) {
+  const chassis = findById(CHASSIS_CATALOG, chassisId);
   return {
-    chassisId: findById(CHASSIS_CATALOG, chassisId).id,
+    chassisId: chassis.id,
+    drivetrain: chassis.drivetrain || "RWD",
     paint: findById(PAINT_COLORS, visuals.paintId),
     tint: findById(TINT_OPTIONS, visuals.tintId),
     neon: findById(NEON_OPTIONS, visuals.neonId),
@@ -206,6 +208,8 @@ export function buildEffectiveVehicleConfig(garageState, baseConfig = CONFIG) {
 
   const effectiveVehicle = {
     ...baseV,
+    chassisName: chassis.name,
+    drivetrain: chassis.drivetrain || "RWD",
     massKg,
     idleRpm: baseV.idleRpm,
     optimalShiftMinRpm,

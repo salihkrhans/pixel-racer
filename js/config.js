@@ -211,6 +211,25 @@ export const CHASSIS_CATALOG = [
     torqueScale: 1.32,
     lowEndBias: 1.06,
     highEndBias: 1.22
+  },
+  {
+    id: "fiat_linea",
+    name: "Fiat Linea",
+    subtitle: "1.4 T-Jet / Multijet • Önden Çekişli (FWD)",
+    drivetrain: "FWD",
+    defaultVisuals: {
+      paintId: "linea_silver",
+      rimStyle: "multi_spoke",
+      rimColorId: "silver"
+    },
+    price: 5500,
+    massKg: 1185,
+    dragCoeff: 0.31,
+    frontalAreaM2: 2.14,
+    redlineRpm: 7000,
+    torqueScale: 0.98,
+    lowEndBias: 1.08,
+    highEndBias: 0.94
   }
 ];
 
@@ -245,6 +264,7 @@ export const HEADLIGHT_COLORS = [
 ];
 
 export const PAINT_COLORS = [
+  { id: "linea_silver", name: "Metalik Gümüş Gri", body: "#bcc4cc", shade: "#7a828c", highlight: "#e2e8f0", accent: "#94a3b8" },
   { id: "cyan", name: "Gece Turkuazı", body: "#06b6d4", shade: "#0e7490", highlight: "#67e8f9", accent: "#22d3ee" },
   { id: "crimson", name: "Alev Kırmızısı", body: "#e11d48", shade: "#881337", highlight: "#fda4af", accent: "#fb7185" },
   { id: "obsidian", name: "Karbon Siyah", body: "#334155", shade: "#0f172a", highlight: "#94a3b8", accent: "#64748b" },
@@ -272,6 +292,7 @@ export const NEON_OPTIONS = [
 ];
 
 export const RIM_STYLES = [
+  { id: "multi_spoke", name: "Çok Kollu Alaşım", desc: "10-kollu gümüş alaşım jant", price: 0 },
   { id: "six_spoke", name: "6-Kollu JDM", desc: "Hafif yarış kolları", price: 0 },
   { id: "bbs_mesh", name: "BBS Örgü", desc: "Klasik çok telli örgü", price: 1800 },
   { id: "deep_dish", name: "Derin Ofset", desc: "Geniş parlatılmış çember", price: 2400 }

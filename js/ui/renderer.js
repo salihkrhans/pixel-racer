@@ -668,11 +668,12 @@ function drawTopProgressBar(ctx, W, playerCar, opponentCar, raceState, env, conf
 
   const seasonLabel = env.season === "winter" ? "KIŞ" : "YAZ";
   const timeLabel = env.timeOfDay === "night" ? "GECE" : "GÜNDÜZ";
+  const carTitle = playerCar.vehicleCfg?.chassisName || "GECE VİTESİ";
 
   ctx.fillStyle = "#38bdf8";
-  ctx.font = "bold 13px Consolas, monospace";
+  ctx.font = "bold 12px Consolas, monospace";
   ctx.textAlign = "left";
-  ctx.fillText(`GECE VİTESİ • ${seasonLabel} ${timeLabel}`, 14, 25);
+  ctx.fillText(`${carTitle} • ${seasonLabel} ${timeLabel}`, 14, 25);
 
   const barX = 258;
   const barY = 14;
@@ -1288,18 +1289,19 @@ export function drawGarageBackdrop(ctx, width, height, options = {}) {
   }
 
   if (showDynoRollers) {
-    const rearAxleX = Math.round(carCenterX - 32 * scale);
+    const axleOffset = options.drivetrain === "FWD" ? 30 * scale : -32 * scale;
+    const drivenAxleX = Math.round(carCenterX + axleOffset);
     const pitW = Math.round(28 * scale);
     ctx.fillStyle = "#06080f";
-    ctx.fillRect(rearAxleX - Math.round(pitW / 2), floorY - 2, pitW, 14);
+    ctx.fillRect(drivenAxleX - Math.round(pitW / 2), floorY - 2, pitW, 14);
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 2;
-    ctx.strokeRect(rearAxleX - Math.round(pitW / 2), floorY - 2, pitW, 14);
+    ctx.strokeRect(drivenAxleX - Math.round(pitW / 2), floorY - 2, pitW, 14);
 
     const drumOffset = Math.round(7 * scale);
     const drumR = Math.max(5, Math.round(3.5 * scale));
     for (const dx of [-drumOffset, drumOffset]) {
-      const rx = rearAxleX + dx;
+      const rx = drivenAxleX + dx;
       const ry = floorY + 4;
       ctx.fillStyle = "#64748b";
       ctx.beginPath();
