@@ -2,310 +2,311 @@ const MUTE_STORAGE_KEY = "gece_vitesi_sound_muted_v4";
 
 /**
  * 9 Distinct Internal-Combustion Engine Acoustic Profiles
- * Zero continuous engine oscillators — driven by discrete timed cylinder combustion impulses
- * routed through stationary exhaust manifold & muffler resonance chambers.
+ * Zero continuous oscillators — driven exclusively by discrete timed cylinder combustion impulses
+ * and low-mid filtered pink/brown noise air rush routed through stationary muffler chambers
+ * with a steep 24 dB/oct post-saturation low-pass ceiling.
  */
 const ENGINE_PROFILES = {
-  // 1. Fiat Linea (1.4 T-Jet / 1.3 Multijet): Euro small-displacement turbo, idle injector tick, warm mid-low hum, slender turbo whistle
+  // 1. Fiat Linea (1.4 T-Jet / 1.3 Multijet): Euro small-displacement turbo, idle injector tick, warm mid-low hum
   fiat_linea: {
     cylinders: 4,
     firingPattern: [1.0, 0.96, 1.04, 0.98],
     ampPattern: [1.0, 0.94, 1.06, 0.95],
-    thumpHz: 78,
-    bodyHz: 155,
-    puffHz: 460,
+    thumpHz: 76,
+    bodyHz: 150,
+    puffHz: 360,
     decayMs: 36,
-    injectorTick: 0.42, // Distinct Euro Multijet/T-Jet idle injector mechanical tick
+    injectorTick: 0.42,
     idleJitter: 0.04,
-    chamberHz: 175,
-    chamberQ: 1.8,
-    chamberGainDb: 5.5,
+    chamberHz: 170,
+    chamberQ: 1.25,
+    chamberGainDb: 5.0,
     hasTurbo: true,
-    turboBaseHz: 1650,
-    turboPeakHz: 4400,
-    turboVol: 0.016,
+    fiBaseHz: 250,
+    fiPeakHz: 360,
+    fiVol: 0.09,
     bovLevel: 0.85,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: false,
     mechTap: 0.14,
     overrunLevel: 0.35,
-    baseGain: 0.86
+    baseGain: 0.90
   },
 
-  // 2. 90s JDM Hatchback (DOHC VTEC 4-Cyl): Dry crisp NA intake pulse + dramatic 5500 RPM VTEC cam crossover!
+  // 2. 90s JDM Hatchback (DOHC VTEC 4-Cyl): Crisp NA intake pulse + 5500 RPM VTEC cam crossover
   jdm_hatch: {
     cylinders: 4,
     firingPattern: [1.0, 1.0, 1.0, 1.0],
     ampPattern: [1.0, 0.97, 1.02, 0.98],
-    thumpHz: 86,
-    bodyHz: 210,
-    puffHz: 560,
+    thumpHz: 84,
+    bodyHz: 200,
+    puffHz: 420,
     decayMs: 30,
     injectorTick: 0.06,
     idleJitter: 0.025,
-    chamberHz: 320,
-    chamberQ: 2.0,
+    chamberHz: 285,
+    chamberQ: 1.35,
     chamberGainDb: 4.5,
     hasTurbo: false,
-    turboBaseHz: 1550,
-    turboPeakHz: 4200,
-    turboVol: 0.0,
+    fiBaseHz: 240,
+    fiPeakHz: 350,
+    fiVol: 0.0,
     bovLevel: 0.2,
     supercharger: false,
-    vtecRpm: 5500, // Sharp cam crossover above 5500 RPM!
+    vtecRpm: 5500,
     rotaryBrap: false,
     mechTap: 0.12,
     overrunLevel: 0.45,
-    baseGain: 0.82
+    baseGain: 0.86
   },
 
-  // 3. Classic E30 (80s German NA): Mechanical valvetrain/timing-chain texture, classic mid-range throaty growl
+  // 3. Classic E30 (80s German NA): Mechanical valvetrain texture, classic mid-low throaty growl
   classic_e30: {
     cylinders: 4,
     firingPattern: [1.0, 0.94, 1.06, 0.97],
     ampPattern: [1.05, 0.92, 1.04, 0.95],
-    thumpHz: 74,
-    bodyHz: 235,
-    puffHz: 520,
+    thumpHz: 72,
+    bodyHz: 220,
+    puffHz: 400,
     decayMs: 38,
     injectorTick: 0.14,
     idleJitter: 0.05,
-    chamberHz: 385,
-    chamberQ: 2.4,
-    chamberGainDb: 5.5,
+    chamberHz: 325,
+    chamberQ: 1.4,
+    chamberGainDb: 5.2,
     hasTurbo: false,
-    turboBaseHz: 1450,
-    turboPeakHz: 3900,
-    turboVol: 0.0,
+    fiBaseHz: 240,
+    fiPeakHz: 340,
+    fiVol: 0.0,
     bovLevel: 0.15,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: false,
-    mechTap: 0.34, // Classic 80s mechanical valvetrain / timing chain tint
+    mechTap: 0.32,
     overrunLevel: 0.52,
-    baseGain: 0.86
+    baseGain: 0.90
   },
 
-  // 4. JDM Turbo Coupe: Deep turbo sub-mid thump + crisp multi-pulse BOV flutter (çuf-çuf-çuf)
+  // 4. JDM Turbo Coupe: Deep turbo sub-mid thump + warm air rush + multi-pulse low-passed BOV flutter
   jdm_coupe: {
     cylinders: 4,
     firingPattern: [1.0, 0.97, 1.03, 0.98],
     ampPattern: [1.06, 0.95, 1.05, 0.94],
     thumpHz: 68,
-    bodyHz: 165,
-    puffHz: 480,
+    bodyHz: 160,
+    puffHz: 380,
     decayMs: 40,
     injectorTick: 0,
     idleJitter: 0.035,
-    chamberHz: 195,
-    chamberQ: 2.1,
-    chamberGainDb: 6.5,
+    chamberHz: 190,
+    chamberQ: 1.35,
+    chamberGainDb: 6.0,
     hasTurbo: true,
-    turboBaseHz: 1700,
-    turboPeakHz: 4800,
-    turboVol: 0.022,
-    bovLevel: 1.35, // Prominent BOV flutter!
+    fiBaseHz: 245,
+    fiPeakHz: 375,
+    fiVol: 0.11,
+    bovLevel: 1.35,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: false,
     mechTap: 0.08,
     overrunLevel: 0.72,
-    baseGain: 0.88
+    baseGain: 0.92
   },
 
-  // 5. Muscle V8: Deep chest-thumping 45-105 Hz sub-bass, authentic uneven cross-plane V8 cam lope, metallic Supercharger whine!
+  // 5. Muscle V8: Deep chest-thumping 45-105 Hz sub-bass, uneven cross-plane V8 cam lope, deep blower air rush
   muscle_v8: {
     cylinders: 8,
-    // Cross-plane uneven V8 bank intervals -> genuine choppy American V8 idle lope!
     firingPattern: [0.78, 1.24, 0.84, 1.16, 0.80, 1.22, 0.86, 1.10],
     ampPattern: [1.35, 0.62, 1.18, 0.72, 1.30, 0.65, 1.12, 0.76],
     thumpHz: 54,
     bodyHz: 102,
-    puffHz: 340,
+    puffHz: 300,
     decayMs: 52,
     injectorTick: 0,
     idleJitter: 0.09,
     chamberHz: 96,
-    chamberQ: 1.7,
-    chamberGainDb: 8.0,
+    chamberQ: 1.25,
+    chamberGainDb: 7.5,
     hasTurbo: false,
-    turboBaseHz: 480,
-    turboPeakHz: 2450,
-    turboVol: 0.02, // Tasteful metallic Supercharger whine!
+    fiBaseHz: 240,
+    fiPeakHz: 365,
+    fiVol: 0.11,
     bovLevel: 0.1,
     supercharger: true,
     vtecRpm: null,
     rotaryBrap: false,
     mechTap: 0.08,
     overrunLevel: 0.82,
-    baseGain: 0.94
+    baseGain: 0.96
   },
 
-  // 6. Efsane Skyline Coupe (RB26DETT Inline-6): Silky balanced 6-cyl rhythm + twin-turbo whistle
+  // 6. Efsane Skyline Coupe (RB26DETT Inline-6): Silky balanced 6-cyl rhythm + deep twin-turbo air rush
   jdm_gtr: {
     cylinders: 6,
     firingPattern: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
     ampPattern: [1.0, 0.98, 1.02, 0.99, 1.01, 0.98],
     thumpHz: 72,
-    bodyHz: 190,
-    puffHz: 520,
+    bodyHz: 185,
+    puffHz: 400,
     decayMs: 32,
     injectorTick: 0,
     idleJitter: 0.015,
-    chamberHz: 270,
-    chamberQ: 2.2,
-    chamberGainDb: 5.5,
+    chamberHz: 245,
+    chamberQ: 1.35,
+    chamberGainDb: 5.2,
     hasTurbo: true,
-    turboBaseHz: 1850,
-    turboPeakHz: 5100,
-    turboVol: 0.023,
+    fiBaseHz: 255,
+    fiPeakHz: 380,
+    fiVol: 0.12,
     bovLevel: 1.25,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: false,
     mechTap: 0.06,
     overrunLevel: 0.8,
-    baseGain: 0.84
+    baseGain: 0.88
   },
 
   // 7. Turbo Station Wagon (5-Cylinder): Iconic asymmetric 5-cylinder Autobahn warble & deep low-end growl
   euro_wagon: {
     cylinders: 5,
-    // Asymmetric 5-cylinder exhaust collector pulse cadence -> classic 5-cyl warble!
     firingPattern: [0.88, 1.14, 0.92, 1.12, 0.94],
     ampPattern: [1.22, 0.80, 1.12, 0.84, 1.08],
     thumpHz: 64,
-    bodyHz: 142,
-    puffHz: 420,
+    bodyHz: 140,
+    puffHz: 350,
     decayMs: 42,
     injectorTick: 0,
     idleJitter: 0.045,
-    chamberHz: 155,
-    chamberQ: 2.3,
-    chamberGainDb: 7.0,
+    chamberHz: 152,
+    chamberQ: 1.4,
+    chamberGainDb: 6.5,
     hasTurbo: true,
-    turboBaseHz: 1550,
-    turboPeakHz: 4300,
-    turboVol: 0.017,
+    fiBaseHz: 245,
+    fiPeakHz: 365,
+    fiVol: 0.10,
     bovLevel: 0.9,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: false,
     mechTap: 0.08,
     overrunLevel: 0.68,
-    baseGain: 0.88
+    baseGain: 0.92
   },
 
-  // 8. Rotary Spor Coupe (13B Ported Wankel): Iconic "brap-brap-brap" ported idle -> tight high-RPM Wankel turbine hum
+  // 8. Rotary Spor Coupe (13B Ported Wankel): Iconic "brap-brap-brap" ported idle -> tight mid-low Wankel hum
   rotary_fd: {
-    cylinders: 4, // Effective high-rev impulse density; idle brap pattern creates authentic 13B overlap pulse
+    cylinders: 4,
     firingPattern: [0.68, 0.72, 1.60, 1.0],
     ampPattern: [1.35, 1.15, 0.42, 0.95],
-    thumpHz: 94,
-    bodyHz: 280,
-    puffHz: 620,
+    thumpHz: 92,
+    bodyHz: 255,
+    puffHz: 430,
     decayMs: 26,
     injectorTick: 0,
     idleJitter: 0.06,
-    chamberHz: 460,
-    chamberQ: 2.6,
-    chamberGainDb: 5.0,
+    chamberHz: 375,
+    chamberQ: 1.45,
+    chamberGainDb: 4.8,
     hasTurbo: true,
-    turboBaseHz: 1950,
-    turboPeakHz: 5300,
-    turboVol: 0.018,
+    fiBaseHz: 260,
+    fiPeakHz: 380,
+    fiVol: 0.10,
     bovLevel: 1.15,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: true,
     mechTap: 0.05,
     overrunLevel: 0.88,
-    baseGain: 0.80
+    baseGain: 0.84
   },
 
-  // 9. Ortadan Motorlu Süper Spor (Exotic V10): Dense crisp firing cadence, taut exotic growl & deep decel burbles
+  // 9. Ortadan Motorlu Süper Spor (Exotic V10): Dense crisp firing cadence, taut exotic low-mid growl & deep decel burbles
   super_hyper: {
     cylinders: 10,
     firingPattern: [1.0, 0.95, 1.05, 0.96, 1.04, 1.0, 0.96, 1.04, 0.97, 1.03],
     ampPattern: [1.08, 0.94, 1.06, 0.95, 1.04, 1.02, 0.96, 1.05, 0.95, 1.0],
-    thumpHz: 88,
-    bodyHz: 310,
-    puffHz: 680,
+    thumpHz: 86,
+    bodyHz: 265,
+    puffHz: 440,
     decayMs: 24,
     injectorTick: 0,
     idleJitter: 0.02,
-    chamberHz: 510,
-    chamberQ: 2.3,
-    chamberGainDb: 5.5,
+    chamberHz: 410,
+    chamberQ: 1.4,
+    chamberGainDb: 5.0,
     hasTurbo: true,
-    turboBaseHz: 2050,
-    turboPeakHz: 5200,
-    turboVol: 0.014,
+    fiBaseHz: 260,
+    fiPeakHz: 380,
+    fiVol: 0.09,
     bovLevel: 0.8,
     supercharger: false,
     vtecRpm: null,
     rotaryBrap: false,
     mechTap: 0.1,
     overrunLevel: 1.05,
-    baseGain: 0.80
+    baseGain: 0.84
   }
 };
 
 /**
- * Loudness-Equalized Exhaust Acoustic Profiles:
- * Swapping exhausts changes muffled/throaty growl resonance and texture — NOT just volume!
+ * Loudness-Equalized Exhaust Acoustic Profiles with Strict 24 dB/oct Post-Saturation Low-Pass Ceilings:
+ * - Stok:         320 Hz hard cutoff (Q = 0.7) — dark, muffled factory tone
+ * - Titanyum Tek: 500 Hz hard cutoff (Q = 0.7) — throaty mid-low growl, zero treble whine
+ * - Çift Çıkış:   420 Hz hard cutoff (Q = 0.7) + rich 75-200 Hz sub-bass body — deep, bassy, muffled roar
  */
 const EXHAUST_PROFILES = {
-  // Stok: Tightly muffled, smooth factory tone (~260-300 Hz low-pass cutoff, clean airflow, zero overrun pops)
   stock: {
-    lpIdleHz: 250,
-    lpWotHz: 305,
-    subShelfDb: 1.5,
-    subShelfHz: 110,
-    raspHz: 420,
-    raspQ: 1.4,
-    raspGainDb: -4.0,
+    lpIdleHz: 220,
+    lpWotHz: 320,
+    postSatCutoffHz: 320,
+    subShelfDb: 2.0,
+    subShelfHz: 115,
+    raspHz: 260,
+    raspQ: 1.0,
+    raspGainDb: -3.5,
     drive: 4,
-    gainComp: 1.06,
+    gainComp: 1.10,
     popGain: 0.0,
-    limiterPopGain: 0.24, // Subtle muted factory ignition-cut pulse
+    limiterPopGain: 0.24,
     burbleChance: 0.0,
     bovMult: 0.65
   },
 
-  // Titanyum Tek: Crisp mid-low mechanical rasp (350-650 Hz formant), sharper bark & brief tight burbles
   ti_single: {
-    lpIdleHz: 420,
-    lpWotHz: 680,
-    subShelfDb: 2.0,
-    subShelfHz: 120,
-    raspHz: 495,
-    raspQ: 2.5,
-    raspGainDb: 6.4,
-    drive: 11,
-    gainComp: 0.90,
+    lpIdleHz: 340,
+    lpWotHz: 500,
+    postSatCutoffHz: 500,
+    subShelfDb: 2.5,
+    subShelfHz: 125,
+    raspHz: 410,
+    raspQ: 1.4,
+    raspGainDb: 5.2,
+    drive: 10,
+    gainComp: 0.92,
     popGain: 0.72,
-    limiterPopGain: 0.78, // Crisp metallic rat-tat-tat limiter cut
+    limiterPopGain: 0.78,
     burbleChance: 0.75,
-    bovMult: 1.15
+    bovMult: 1.12
   },
 
-  // Çift Çıkış: Deep, muffled, bass-heavy dual-chamber growl (65-210 Hz rich body + deep bassy pops)
   dual_pipe: {
-    lpIdleHz: 295,
-    lpWotHz: 510,
-    subShelfDb: 9.0, // Rich 65-210 Hz dual-chamber low-end growl
-    subShelfHz: 155,
-    raspHz: 195,
-    raspQ: 2.0,
-    raspGainDb: 5.8,
-    drive: 14,
-    gainComp: 0.83, // Loudness-equalized — deeper & throatier, never louder!
+    lpIdleHz: 265,
+    lpWotHz: 420,
+    postSatCutoffHz: 420,
+    subShelfDb: 9.2, // Rich 75-200 Hz sub-bass body
+    subShelfHz: 165,
+    raspHz: 175,
+    raspQ: 1.35,
+    raspGainDb: 5.5,
+    drive: 13,
+    gainComp: 0.85,
     popGain: 0.95,
-    limiterPopGain: 0.96, // Deep bassy throaty boom-bap-bap kesici pops!
+    limiterPopGain: 0.96,
     burbleChance: 1.0,
-    bovMult: 1.18
+    bovMult: 1.15
   }
 };
 
@@ -315,13 +316,15 @@ function makeWarmSaturationCurve(drive = 8) {
   const k = Math.max(1, drive);
   for (let i = 0; i < n; i++) {
     const x = (i * 2) / n - 1;
-    // Soft, symmetrical warm tube/muffler compression (no harsh odd-harmonic buzz)
     curve[i] = Math.tanh(x * (1 + k * 0.08));
   }
   return curve;
 }
 
-function createNoiseBuffer(ctx, durationSec = 2.0, pinkTilt = false) {
+/**
+ * Generates warm pink or brown noise buffers (no raw harsh white noise needed for engine/boost/exhaust).
+ */
+function createNoiseBuffer(ctx, durationSec = 2.5, mode = "pink") {
   const sampleRate = ctx.sampleRate;
   const length = Math.floor(sampleRate * durationSec);
   const buffer = ctx.createBuffer(1, length, sampleRate);
@@ -330,15 +333,17 @@ function createNoiseBuffer(ctx, durationSec = 2.0, pinkTilt = false) {
   let b0 = 0;
   let b1 = 0;
   let b2 = 0;
+  let brown = 0;
   for (let i = 0; i < length; i++) {
     const white = Math.random() * 2 - 1;
-    if (pinkTilt) {
+    if (mode === "brown") {
+      brown = (brown + 0.025 * white) / 1.025;
+      data[i] = Math.max(-1, Math.min(1, brown * 3.4));
+    } else {
       b0 = 0.99765 * b0 + white * 0.099046;
       b1 = 0.96300 * b1 + white * 0.2965164;
       b2 = 0.57000 * b2 + white * 1.0526913;
       data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.22;
-    } else {
-      data[i] = white;
     }
   }
   return buffer;
@@ -348,8 +353,8 @@ function createNoiseBuffer(ctx, durationSec = 2.0, pinkTilt = false) {
  * Generates a realistic discrete single-cylinder combustion impulse AudioBuffer:
  * - Crankcase low-frequency pressure thump (pitch drops smoothly during piston expansion)
  * - Exhaust manifold body resonance pulse
- * - Band-limited warm combustion gas puff (heavily smoothed — zero >850 Hz chainsaw harshness)
- * - Optional mechanical valvetrain/injector transient for authentic engine signatures
+ * - Double-filtered warm combustion gas puff (capped <= 460 Hz — zero treble harshness)
+ * - Optional low-mid mechanical valvetrain/injector transient
  */
 function buildCombustionImpulseBuffer(ctx, profile, variant = "normal") {
   const sr = ctx.sampleRate;
@@ -359,12 +364,11 @@ function buildCombustionImpulseBuffer(ctx, profile, variant = "normal") {
   const data = buf.getChannelData(0);
 
   const isVtec = variant === "vtec";
-  const thumpStart = profile.thumpHz * (isVtec ? 1.25 : 1.35);
-  const thumpEnd = profile.thumpHz * (isVtec ? 0.92 : 0.72);
-  const bodyHz = profile.bodyHz * (isVtec ? 1.38 : 1.0);
-  const puffCutoff = Math.min(760, profile.puffHz * (isVtec ? 1.28 : 1.0));
+  const thumpStart = profile.thumpHz * (isVtec ? 1.22 : 1.32);
+  const thumpEnd = profile.thumpHz * (isVtec ? 0.90 : 0.72);
+  const bodyHz = Math.min(310, profile.bodyHz * (isVtec ? 1.22 : 1.0));
+  const puffCutoff = Math.min(460, profile.puffHz * (isVtec ? 1.15 : 1.0));
 
-  // Simple 1-pole low-pass state for smooth warm combustion gas noise
   const alpha = Math.min(0.85, (2 * Math.PI * puffCutoff) / (sr + 2 * Math.PI * puffCutoff));
   let lpState = 0;
   let lpState2 = 0;
@@ -376,35 +380,30 @@ function buildCombustionImpulseBuffer(ctx, profile, variant = "normal") {
     const t = i / sr;
     const norm = i / len;
 
-    // Smooth fast combustion attack (2ms) + exponential expansion decay
     const attack = Math.min(1, t / 0.0022);
     const envThump = attack * Math.exp(-norm * 4.4);
     const envBody = attack * Math.exp(-norm * 5.6);
-    const envPuff = Math.min(1, t / 0.0012) * Math.exp(-norm * 6.8);
+    const envPuff = Math.min(1, t / 0.0014) * Math.exp(-norm * 6.8);
 
-    // Expanding cylinder pitch drop (real pressure wave behavior!)
     const curThumpHz = thumpEnd + (thumpStart - thumpEnd) * Math.exp(-norm * 5.0);
     phaseThump += (2 * Math.PI * curThumpHz) / sr;
     phaseBody += (2 * Math.PI * bodyHz) / sr;
 
-    const subThump = Math.sin(phaseThump) * envThump * 0.72;
-    const bodyRing = Math.sin(phaseBody + 0.35 * Math.sin(phaseThump)) * envBody * (isVtec ? 0.44 : 0.34);
+    const subThump = Math.sin(phaseThump) * envThump * 0.74;
+    const bodyRing = Math.sin(phaseBody + 0.35 * Math.sin(phaseThump)) * envBody * (isVtec ? 0.42 : 0.34);
 
-    // Double-filtered warm combustion gas transient (zero shrill hiss)
     const rawN = Math.random() * 2 - 1;
     lpState += alpha * (rawN - lpState);
     lpState2 += alpha * (lpState - lpState2);
-    const gasPuff = lpState2 * envPuff * (isVtec ? 0.62 : 0.46);
+    const gasPuff = lpState2 * envPuff * (isVtec ? 0.58 : 0.46);
 
-    // Subtle mechanical valvetrain / timing-chain / injector character
     let mech = 0;
     if (profile.mechTap > 0) {
-      phaseMech += (2 * Math.PI * (isVtec ? 620 : 480)) / sr;
-      mech = Math.sin(phaseMech) * Math.exp(-t / 0.0045) * profile.mechTap * 0.22;
+      phaseMech += (2 * Math.PI * (isVtec ? 420 : 350)) / sr;
+      mech = Math.sin(phaseMech) * Math.exp(-t / 0.0045) * profile.mechTap * 0.20;
     }
 
-    let sample = subThump + bodyRing + gasPuff + mech;
-    // Soft saturation per impulse so transients feel punchy and rounded
+    const sample = subThump + bodyRing + gasPuff + mech;
     data[i] = Math.tanh(sample * 1.15) * 0.75;
   }
 
@@ -412,7 +411,7 @@ function buildCombustionImpulseBuffer(ctx, profile, variant = "normal") {
 }
 
 /**
- * Generates a subtle discrete diesel/T-Jet injector click buffer for Fiat Linea idle authenticity.
+ * Generates a subtle low-mid discrete diesel/T-Jet injector click buffer for Fiat Linea idle authenticity.
  */
 function buildInjectorTickBuffer(ctx) {
   const sr = ctx.sampleRate;
@@ -422,10 +421,10 @@ function buildInjectorTickBuffer(ctx) {
   let lp = 0;
   for (let i = 0; i < len; i++) {
     const t = i / sr;
-    const env = Math.min(1, t / 0.0005) * Math.exp(-t / 0.0018);
-    const click = Math.sin(2 * Math.PI * 640 * t) * 0.55 + Math.sin(2 * Math.PI * 410 * t) * 0.45;
-    lp += 0.25 * (click - lp);
-    data[i] = lp * env * 0.45;
+    const env = Math.min(1, t / 0.0006) * Math.exp(-t / 0.0019);
+    const click = Math.sin(2 * Math.PI * 390 * t) * 0.55 + Math.sin(2 * Math.PI * 260 * t) * 0.45;
+    lp += 0.22 * (click - lp);
+    data[i] = lp * env * 0.44;
   }
   return buf;
 }
@@ -434,8 +433,8 @@ export function createSoundEngine() {
   let ctx = null;
   let compressor = null;
   let masterGain = null;
-  let whiteNoiseBuffer = null;
   let pinkNoiseBuffer = null;
+  let brownNoiseBuffer = null;
   let injectorTickBuffer = null;
 
   let impulseBuffers = {}; // chassisId -> { normal, vtec }
@@ -453,34 +452,39 @@ export function createSoundEngine() {
   let lastLimiterCut = false;
   let overrunCooldownUntil = 0;
 
-  // Stationary exhaust acoustic chamber nodes (zero continuous engine oscillators!)
+  // Stationary exhaust acoustic chamber nodes (ZERO continuous oscillators!)
   let combustionBus = null;
   let shaperNode = null;
   let subShelfFilter = null;
   let chamberFormant = null;
   let exhaustRaspFilter = null;
   let mufflerLP = null;
-  let antiBuzzLP = null;
+  // 2-stage cascaded 24 dB/oct low-pass strictly AFTER WaveShaperNode and before masterGain
+  let postSatLP1 = null;
+  let postSatLP2 = null;
   let engineOutGain = null;
 
-  // Subtle exhaust airflow breath (pink noise through muffler, strictly low-pass)
+  // Subtle exhaust airflow breath (brown/pink noise through combustion chamber)
   let airflowSrc = null;
   let airflowFilter = null;
   let airflowGain = null;
 
-  // Forced induction (Turbo spool whistle OR Supercharger whine)
-  let fiOsc = null;
-  let fiFilter = null;
+  // Forced induction: Deep low-mid air rush (180-420 Hz filtered pink/brown noise, Q = 0.7 — ZERO oscillators!)
+  let fiNoiseSrc = null;
+  let fiBandpass = null;
+  let fiLowpass = null;
   let fiGain = null;
 
-  // NOS roar loop
+  // NOS deep roar loop (warm low-mid filtered pink noise)
   let nosSource = null;
   let nosFilter = null;
+  let nosLP = null;
   let nosGain = null;
 
-  // Tire screech loop
+  // Tire scrub / wheelspin loop (warm low-mid filtered pink noise, Q <= 1.35)
   let tireSource = null;
   let tireFilter = null;
+  let tireLP = null;
   let tireGain = null;
 
   let muted = false;
@@ -488,6 +492,10 @@ export function createSoundEngine() {
     muted = window.localStorage.getItem(MUTE_STORAGE_KEY) === "1";
   } catch {
     muted = false;
+  }
+
+  function clampQ(q) {
+    return Math.max(0.5, Math.min(1.5, q));
   }
 
   function ensureContext() {
@@ -504,7 +512,7 @@ export function createSoundEngine() {
     try {
       ctx = new AudioCtx();
 
-      // Warm, balanced master bus — significantly lower, comfortable, non-fatiguing volume
+      // Balanced master bus
       compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value = -14;
       compressor.knee.value = 16;
@@ -517,8 +525,8 @@ export function createSoundEngine() {
       compressor.connect(masterGain);
       masterGain.connect(ctx.destination);
 
-      whiteNoiseBuffer = createNoiseBuffer(ctx, 2.0, false);
-      pinkNoiseBuffer = createNoiseBuffer(ctx, 2.5, true);
+      pinkNoiseBuffer = createNoiseBuffer(ctx, 2.5, "pink");
+      brownNoiseBuffer = createNoiseBuffer(ctx, 2.5, "brown");
       injectorTickBuffer = buildInjectorTickBuffer(ctx);
 
       // Pre-bake discrete combustion impulse buffers for all 9 engines
@@ -534,7 +542,7 @@ export function createSoundEngine() {
         saturationCurves[exKey] = makeWarmSaturationCurve(exCfg.drive);
       }
 
-      // === 1. STATIONARY EXHAUST RESONANCE CHAMBER ===
+      // === 1. STATIONARY EXHAUST RESONANCE CHAMBER (ZERO CONTINUOUS OSCILLATORS) ===
       combustionBus = ctx.createGain();
       combustionBus.gain.value = 1.0;
 
@@ -542,37 +550,43 @@ export function createSoundEngine() {
       shaperNode.curve = saturationCurves.stock;
       shaperNode.oversample = "2x";
 
-      // Low-frequency muffler sub-chamber shelf (gives Dual Pipe its deep throaty growl!)
+      // Low-frequency muffler sub-chamber shelf (rich 75-200 Hz body for Dual Pipe)
       subShelfFilter = ctx.createBiquadFilter();
       subShelfFilter.type = "lowshelf";
-      subShelfFilter.frequency.value = 140;
+      subShelfFilter.frequency.value = 125;
       subShelfFilter.gain.value = 2.0;
 
-      // Per-engine exhaust manifold resonance formant
+      // Per-engine exhaust manifold resonance formant (Q strictly <= 1.5)
       chamberFormant = ctx.createBiquadFilter();
       chamberFormant.type = "peaking";
-      chamberFormant.frequency.value = 180;
-      chamberFormant.Q.value = 2.0;
+      chamberFormant.frequency.value = 175;
+      chamberFormant.Q.value = 1.25;
       chamberFormant.gain.value = 5.0;
 
-      // Per-exhaust rasp / canister resonance (Titanium mid-low rasp vs Dual Pipe deep chamber)
+      // Per-exhaust rasp / canister resonance (Q strictly <= 1.5)
       exhaustRaspFilter = ctx.createBiquadFilter();
       exhaustRaspFilter.type = "peaking";
-      exhaustRaspFilter.frequency.value = 460;
-      exhaustRaspFilter.Q.value = 2.0;
+      exhaustRaspFilter.frequency.value = 260;
+      exhaustRaspFilter.Q.value = 1.2;
       exhaustRaspFilter.gain.value = 0;
 
-      // Dynamic muffler low-pass cutoff (opens smoothly with throttle load)
+      // Dynamic muffler low-pass cutoff (opens smoothly with throttle load, Q = 0.75)
       mufflerLP = ctx.createBiquadFilter();
       mufflerLP.type = "lowpass";
       mufflerLP.frequency.value = 320;
-      mufflerLP.Q.value = 1.1;
+      mufflerLP.Q.value = 0.75;
 
-      // Strict anti-buzz steep roll-off (eliminates harsh >850 Hz chainsaw frequencies!)
-      antiBuzzLP = ctx.createBiquadFilter();
-      antiBuzzLP.type = "lowpass";
-      antiBuzzLP.frequency.value = 840;
-      antiBuzzLP.Q.value = 0.7;
+      // 2-Stage Cascaded 24 dB/octave Post-Saturation Low-Pass right before engineOutGain -> compressor -> masterGain
+      // Completely eliminates all WaveShaper distortion harmonics above 320 / 420 / 500 Hz!
+      postSatLP1 = ctx.createBiquadFilter();
+      postSatLP1.type = "lowpass";
+      postSatLP1.frequency.value = 320;
+      postSatLP1.Q.value = 0.7;
+
+      postSatLP2 = ctx.createBiquadFilter();
+      postSatLP2.type = "lowpass";
+      postSatLP2.frequency.value = 320;
+      postSatLP2.Q.value = 0.7;
 
       engineOutGain = ctx.createGain();
       engineOutGain.gain.value = 0;
@@ -582,18 +596,19 @@ export function createSoundEngine() {
       subShelfFilter.connect(chamberFormant);
       chamberFormant.connect(exhaustRaspFilter);
       exhaustRaspFilter.connect(mufflerLP);
-      mufflerLP.connect(antiBuzzLP);
-      antiBuzzLP.connect(engineOutGain);
+      mufflerLP.connect(postSatLP1);
+      postSatLP1.connect(postSatLP2);
+      postSatLP2.connect(engineOutGain);
       engineOutGain.connect(compressor);
 
-      // Subtle low-passed exhaust gas airflow bed (adds warm breathing weight under impulses)
+      // Subtle low-passed exhaust gas airflow bed (brown noise -> low-mid bandpass, Q = 0.9)
       airflowSrc = ctx.createBufferSource();
-      airflowSrc.buffer = pinkNoiseBuffer;
+      airflowSrc.buffer = brownNoiseBuffer;
       airflowSrc.loop = true;
       airflowFilter = ctx.createBiquadFilter();
       airflowFilter.type = "bandpass";
       airflowFilter.frequency.value = 140;
-      airflowFilter.Q.value = 1.2;
+      airflowFilter.Q.value = 0.9;
       airflowGain = ctx.createGain();
       airflowGain.gain.value = 0;
       airflowSrc.connect(airflowFilter);
@@ -601,48 +616,67 @@ export function createSoundEngine() {
       airflowGain.connect(combustionBus);
       airflowSrc.start();
 
-      // === 2. FORCED INDUCTION (TURBO WHISTLE OR SUPERCHARGER WHINE) ===
-      fiOsc = ctx.createOscillator();
-      fiOsc.type = "sine";
-      fiOsc.frequency.value = 1600;
-      fiFilter = ctx.createBiquadFilter();
-      fiFilter.type = "bandpass";
-      fiFilter.frequency.value = 1800;
-      fiFilter.Q.value = 3.2;
+      // === 2. FORCED INDUCTION: DEEP LOW-MID AIR RUSH (180-420 Hz NOISE, Q = 0.7 — ZERO OSCILLATORS) ===
+      fiNoiseSrc = ctx.createBufferSource();
+      fiNoiseSrc.buffer = pinkNoiseBuffer;
+      fiNoiseSrc.loop = true;
+
+      fiBandpass = ctx.createBiquadFilter();
+      fiBandpass.type = "bandpass";
+      fiBandpass.frequency.value = 260;
+      fiBandpass.Q.value = 0.7;
+
+      fiLowpass = ctx.createBiquadFilter();
+      fiLowpass.type = "lowpass";
+      fiLowpass.frequency.value = 420;
+      fiLowpass.Q.value = 0.7;
+
       fiGain = ctx.createGain();
       fiGain.gain.value = 0;
-      fiOsc.connect(fiFilter);
-      fiFilter.connect(fiGain);
-      fiGain.connect(compressor);
-      fiOsc.start();
 
-      // === 3. NOS WHOOSH / ROAR ===
+      fiNoiseSrc.connect(fiBandpass);
+      fiBandpass.connect(fiLowpass);
+      fiLowpass.connect(fiGain);
+      fiGain.connect(compressor);
+      fiNoiseSrc.start();
+
+      // === 3. NOS DEEP ROAR (LOW-MID FILTERED PINK NOISE, Q = 0.8) ===
       nosSource = ctx.createBufferSource();
       nosSource.buffer = pinkNoiseBuffer;
       nosSource.loop = true;
       nosFilter = ctx.createBiquadFilter();
       nosFilter.type = "bandpass";
-      nosFilter.frequency.value = 680;
-      nosFilter.Q.value = 0.9;
+      nosFilter.frequency.value = 320;
+      nosFilter.Q.value = 0.8;
+      nosLP = ctx.createBiquadFilter();
+      nosLP.type = "lowpass";
+      nosLP.frequency.value = 480;
+      nosLP.Q.value = 0.7;
       nosGain = ctx.createGain();
       nosGain.gain.value = 0;
       nosSource.connect(nosFilter);
-      nosFilter.connect(nosGain);
+      nosFilter.connect(nosLP);
+      nosLP.connect(nosGain);
       nosGain.connect(compressor);
       nosSource.start();
 
-      // === 4. TIRE SCREECH / WHEELSPIN ===
+      // === 4. TIRE SCRUB / WHEELSPIN (WARM LOW-MID PINK NOISE, Q <= 1.35 — ZERO WHISTLE) ===
       tireSource = ctx.createBufferSource();
-      tireSource.buffer = whiteNoiseBuffer;
+      tireSource.buffer = pinkNoiseBuffer;
       tireSource.loop = true;
       tireFilter = ctx.createBiquadFilter();
       tireFilter.type = "bandpass";
-      tireFilter.frequency.value = 980;
-      tireFilter.Q.value = 5.2;
+      tireFilter.frequency.value = 390;
+      tireFilter.Q.value = 1.35;
+      tireLP = ctx.createBiquadFilter();
+      tireLP.type = "lowpass";
+      tireLP.frequency.value = 490;
+      tireLP.Q.value = 0.7;
       tireGain = ctx.createGain();
       tireGain.gain.value = 0;
       tireSource.connect(tireFilter);
-      tireFilter.connect(tireGain);
+      tireFilter.connect(tireLP);
+      tireLP.connect(tireGain);
       tireGain.connect(compressor);
       tireSource.start();
 
@@ -669,29 +703,24 @@ export function createSoundEngine() {
     const t = ctx.currentTime;
 
     shaperNode.curve = saturationCurves[currentExhaustId] || saturationCurves.stock;
-    fiOsc.type = p.supercharger ? "triangle" : "sine";
 
     subShelfFilter.frequency.setTargetAtTime(ex.subShelfHz, t, 0.04);
     subShelfFilter.gain.setTargetAtTime(ex.subShelfDb, t, 0.04);
 
     chamberFormant.frequency.setTargetAtTime(p.chamberHz, t, 0.04);
-    chamberFormant.Q.setTargetAtTime(p.chamberQ, t, 0.04);
+    chamberFormant.Q.setTargetAtTime(clampQ(p.chamberQ), t, 0.04);
     chamberFormant.gain.setTargetAtTime(p.chamberGainDb, t, 0.04);
 
     exhaustRaspFilter.frequency.setTargetAtTime(ex.raspHz, t, 0.04);
-    exhaustRaspFilter.Q.setTargetAtTime(ex.raspQ, t, 0.04);
+    exhaustRaspFilter.Q.setTargetAtTime(clampQ(ex.raspQ), t, 0.04);
     exhaustRaspFilter.gain.setTargetAtTime(ex.raspGainDb, t, 0.04);
 
-    // Keep upper anti-buzz cap tailored cleanly (slightly higher for exotic/VTEC/rotary, strictly warm)
-    const antiBuzzHz =
-      currentExhaustId === "stock"
-        ? 480
-        : currentExhaustId === "dual_pipe"
-        ? 680
-        : currentChassisId === "super_hyper" || currentChassisId === "rotary_fd"
-        ? 920
-        : 820;
-    antiBuzzLP.frequency.setTargetAtTime(antiBuzzHz, t, 0.04);
+    // Strict 24 dB/oct post-saturation low-pass ceiling per exhaust (Stok: 320 Hz, Çift Çıkış: 420 Hz, Titanyum: 500 Hz)
+    const hardCeiling = Math.min(500, ex.postSatCutoffHz);
+    postSatLP1.frequency.setTargetAtTime(hardCeiling, t, 0.035);
+    postSatLP1.Q.setTargetAtTime(0.7, t, 0.035);
+    postSatLP2.frequency.setTargetAtTime(hardCeiling, t, 0.035);
+    postSatLP2.Q.setTargetAtTime(0.7, t, 0.035);
   }
 
   function setMuted(nextMuted) {
@@ -733,30 +762,28 @@ export function createSoundEngine() {
     const src = ctx.createBufferSource();
     src.buffer = chosenBuf;
 
-    // Gentle acoustic pitch rise with RPM (realistic cylinder gas velocity — never chipmunk!)
-    const rpmNorm = Math.max(0, Math.min(1.15, (rpm - 850) / Math.max(1000, maxRpm - 850)));
+    // Warm acoustic pitch rise with RPM (clamped <= 1.55x so impulses never pitch into treble!)
+    const rpmNorm = Math.max(0, Math.min(1.1, (rpm - 850) / Math.max(1000, maxRpm - 850)));
     const pitchRise =
       currentChassisId === "super_hyper"
-        ? 0.88 + rpmNorm * 0.85
+        ? 0.86 + rpmNorm * 0.62
         : currentChassisId === "rotary_fd"
-        ? 0.9 + rpmNorm * 0.82
+        ? 0.88 + rpmNorm * 0.58
         : currentChassisId === "muscle_v8"
-        ? 0.78 + rpmNorm * 0.56
-        : 0.84 + rpmNorm * 0.66;
-    const microDetune = 1 + (Math.random() * 2 - 1) * 0.025;
-    src.playbackRate.setValueAtTime(Math.max(0.55, Math.min(2.1, pitchRise * microDetune)), when);
+        ? 0.78 + rpmNorm * 0.44
+        : 0.84 + rpmNorm * 0.52;
+    const microDetune = 1 + (Math.random() * 2 - 1) * 0.024;
+    src.playbackRate.setValueAtTime(Math.max(0.58, Math.min(1.55, pitchRise * microDetune)), when);
 
-    // Per-cylinder firing amplitude pattern (creates real V8 chop, 5-cyl warble, rotary brap!)
     const patIdx = cylinderIndex % profile.ampPattern.length;
     const idleBlend = Math.max(0, 1 - (rpm - 900) / (profile.rotaryBrap ? 2200 : 1800));
     const patAmp = 1 + (profile.ampPattern[patIdx] - 1) * (0.38 + 0.62 * idleBlend);
     const randomVar = 1 + (Math.random() * 2 - 1) * (0.06 + profile.idleJitter * idleBlend);
     const loadAmp = throttle ? 1.0 : 0.48;
-    // Scale down smoothly when dense high-RPM firings overlap so perceived loudness stays balanced
     const densityComp = 1 / Math.sqrt(Math.max(1, groupFactor * (1 + rpmNorm * 1.45)));
 
     const g = ctx.createGain();
-    const peak = Math.min(0.95, 0.58 * patAmp * randomVar * loadAmp * densityComp * (vtecActive ? 1.18 : 1.0));
+    const peak = Math.min(0.95, 0.60 * patAmp * randomVar * loadAmp * densityComp * (vtecActive ? 1.16 : 1.0));
     g.gain.setValueAtTime(peak, when);
 
     src.connect(g);
@@ -819,7 +846,7 @@ export function createSoundEngine() {
     }
     lastLimiterCut = Boolean(revLimiterCut);
 
-    // 1. Overrun exhaust burbles & BOV flutter when lifting off throttle from high RPM
+    // 1. Overrun exhaust burbles & low-passed BOV air pulse when lifting off throttle from high RPM
     if (lastThrottle && !throttle && lastRpm > 4100 && t > overrunCooldownUntil) {
       overrunCooldownUntil = t + 0.36;
       if (p.hasTurbo || turboLevel > 0) {
@@ -833,13 +860,11 @@ export function createSoundEngine() {
     lastRpm = rpmClamped;
 
     // 2. Schedule discrete cylinder combustion impulses in a 55ms lookahead window
-    // During ignition-cut half-cycle of rev-limiter bounce, combustion firing literally pauses!
     if (nextFireTime < t - 0.04) {
       nextFireTime = t;
     }
 
-    // 4-stroke firing rate = (RPM / 60) * (cylinders / 2)
-    let rawFiringsPerSec = (rpmClamped / 60) * (p.cylinders * 0.5);
+    const rawFiringsPerSec = (rpmClamped / 60) * (p.cylinders * 0.5);
     const maxNodeRate = 92;
     const groupFactor = rawFiringsPerSec > maxNodeRate ? rawFiringsPerSec / maxNodeRate : 1;
     const effectiveRate = Math.max(10, rawFiringsPerSec / groupFactor);
@@ -850,7 +875,6 @@ export function createSoundEngine() {
     let scheduledThisFrame = 0;
 
     if (revLimiterCut) {
-      // Advance clock cleanly through the ignition-cut gap without firing cylinders
       nextFireTime = Math.max(nextFireTime, t + 0.02);
     } else {
       while (nextFireTime < lookaheadEnd && scheduledThisFrame < 6) {
@@ -866,54 +890,51 @@ export function createSoundEngine() {
       }
     }
 
-    // 3. Dynamic Exhaust Muffler Chamber & Airflow Bed
-    const vtecOpen = p.vtecRpm && rpmClamped >= p.vtecRpm && throttle ? 190 : 0;
+    // 3. Dynamic Exhaust Muffler Chamber & Airflow Bed (strictly capped by exhaust postSatCutoffHz <= 500 Hz)
+    const vtecOpen = p.vtecRpm && rpmClamped >= p.vtecRpm && throttle ? 75 : 0;
     const targetLP =
       ex.lpIdleHz + (ex.lpWotHz - ex.lpIdleHz) * Math.pow(rpmNorm, 0.95) * (throttle ? 1.0 : 0.55) + vtecOpen;
-    mufflerLP.frequency.setTargetAtTime(Math.min(820, targetLP), t, 0.035);
+    mufflerLP.frequency.setTargetAtTime(Math.min(ex.postSatCutoffHz, targetLP), t, 0.035);
 
-    // Quick gain dip during ignition cut makes the rat-tat-tat bounce ultra crisp & authentic!
     const limiterDip = revLimiterCut ? 0.16 : revLimiterActive ? 1.06 : 1.0;
-    const targetOutGain = p.baseGain * ex.gainComp * (throttle ? 0.88 : 0.58) * (0.76 + 0.28 * rpmNorm) * limiterDip;
+    const targetOutGain = p.baseGain * ex.gainComp * (throttle ? 0.90 : 0.60) * (0.76 + 0.28 * rpmNorm) * limiterDip;
     engineOutGain.gain.setTargetAtTime(targetOutGain, t, revLimiterCut ? 0.008 : 0.025);
 
     // Warm low-passed exhaust gas airflow bed
-    airflowFilter.frequency.setTargetAtTime(110 + rpmNorm * 240, t, 0.04);
+    airflowFilter.frequency.setTargetAtTime(110 + rpmNorm * 180, t, 0.04);
     airflowGain.gain.setTargetAtTime((throttle ? 0.14 + rpmNorm * 0.14 : 0.04) * ex.gainComp, t, 0.04);
 
-    // 4. Forced Induction: Supercharger Whine (muscle_v8) OR Turbo Spool Whistle
+    // 4. Forced Induction: Deep Low-Mid Air Rush (240-380 Hz wide bandpass pink noise, Q = 0.7 — ZERO whistle!)
     if (p.supercharger) {
       const scNorm = Math.max(0, Math.min(1, (rpmClamped - 950) / Math.max(1000, maxRpm - 950)));
-      const scHz = p.turboBaseHz + (p.turboPeakHz - p.turboBaseHz) * scNorm;
-      fiOsc.frequency.setTargetAtTime(scHz, t, 0.025);
-      fiFilter.frequency.setTargetAtTime(scHz, t, 0.03);
-      fiGain.gain.setTargetAtTime(p.turboVol * (0.22 + 0.78 * scNorm) * (throttle ? 1.0 : 0.25), t, 0.035);
+      const scHz = Math.max(240, Math.min(380, p.fiBaseHz + (p.fiPeakHz - p.fiBaseHz) * scNorm));
+      fiBandpass.frequency.setTargetAtTime(scHz, t, 0.04);
+      fiGain.gain.setTargetAtTime(p.fiVol * (0.20 + 0.80 * scNorm) * (throttle ? 1.0 : 0.20), t, 0.045);
     } else if (p.hasTurbo || turboLevel > 0) {
       const boostNorm = throttle && rpmClamped > 2400 ? Math.min(1, (rpmClamped - 2400) / 4000) : 0;
-      const baseTurbo = p.hasTurbo ? p.turboVol : 0.008;
-      const upgradeBoost = Math.min(3, turboLevel) * 0.005;
-      const tHz = p.turboBaseHz + (p.turboPeakHz - p.turboBaseHz) * boostNorm;
-      fiOsc.frequency.setTargetAtTime(tHz, t, 0.045);
-      fiFilter.frequency.setTargetAtTime(tHz, t, 0.045);
-      fiGain.gain.setTargetAtTime(boostNorm * (baseTurbo + upgradeBoost), t, 0.05);
+      const baseVol = p.hasTurbo ? p.fiVol : 0.06;
+      const upgradeBoost = Math.min(3, turboLevel) * 0.02;
+      const airHz = Math.max(240, Math.min(380, p.fiBaseHz + (p.fiPeakHz - p.fiBaseHz) * boostNorm));
+      fiBandpass.frequency.setTargetAtTime(airHz, t, 0.05);
+      fiGain.gain.setTargetAtTime(Math.min(0.18, boostNorm * (baseVol + upgradeBoost)), t, 0.055);
     } else {
       fiGain.gain.setTargetAtTime(0, t, 0.05);
     }
 
-    // 5. NOS Whoosh / Deep Roar
+    // 5. NOS Deep Whoosh / Roar (strictly <= 480 Hz)
     if (nosActive) {
-      nosFilter.frequency.setTargetAtTime(620 + rpmNorm * 680, t, 0.04);
-      nosGain.gain.setTargetAtTime(0.24, t, 0.04);
+      nosFilter.frequency.setTargetAtTime(260 + rpmNorm * 160, t, 0.04);
+      nosGain.gain.setTargetAtTime(0.22, t, 0.04);
     } else {
       nosGain.gain.setTargetAtTime(0, t, 0.06);
     }
 
-    // 6. Tire Screech / Wheelspin (pronounced on cold 15°C winter asphalt)
+    // 6. Tire Scrub / Wheelspin (warm low-mid asphalt friction, strictly <= 490 Hz, Q = 1.35)
     const slipIntensity = isBurningOut ? 0.85 : wheelSpin > 0.16 ? Math.min(1, wheelSpin) : 0;
     if (slipIntensity > 0.02) {
-      const winterBoost = isWinter ? 1.25 : 1.0;
-      const screechFreq = (isWinter ? 1160 : 940) + slipIntensity * 260 + Math.sin(t * 24) * 42;
-      tireFilter.frequency.setTargetAtTime(screechFreq, t, 0.03);
+      const winterBoost = isWinter ? 1.2 : 1.0;
+      const scrubFreq = Math.min(460, (isWinter ? 400 : 350) + slipIntensity * 65 + Math.sin(t * 22) * 18);
+      tireFilter.frequency.setTargetAtTime(scrubFreq, t, 0.03);
       tireGain.gain.setTargetAtTime(Math.min(0.18, slipIntensity * 0.12 * winterBoost), t, 0.035);
     } else {
       tireGain.gain.setTargetAtTime(0, t, 0.05);
@@ -921,7 +942,7 @@ export function createSoundEngine() {
   }
 
   /**
-   * Turbo blow-off valve (BOV) multi-pulse flutter ("çuf-çuf-çuf") on upshifts & throttle lift.
+   * Low-passed Turbo Blow-Off Valve (BOV) air flutter (< 500 Hz, Q <= 1.2 — warm "chuff-chuff-chuff", zero high-pitched hiss).
    */
   function playBovChirp(rpmRatio = 0.8, chassisId = currentChassisId, exhaustId = currentExhaustId) {
     if (!initialized || !ctx || muted || ctx.state !== "running") return;
@@ -936,22 +957,28 @@ export function createSoundEngine() {
       const start = t + i * 0.054;
       const dur = 0.048;
       const src = ctx.createBufferSource();
-      src.buffer = whiteNoiseBuffer;
+      src.buffer = pinkNoiseBuffer;
 
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.setValueAtTime(2800 - i * 400, start);
-      bp.frequency.exponentialRampToValueAtTime(1150, start + dur);
-      bp.Q.value = 4.2;
+      bp.frequency.setValueAtTime(430 - i * 45, start);
+      bp.frequency.exponentialRampToValueAtTime(210, start + dur);
+      bp.Q.value = 1.2;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(480, start);
+      lp.Q.value = 0.7;
 
       const g = ctx.createGain();
-      const peak = Math.min(0.18, (0.10 - i * 0.024) * strength);
+      const peak = Math.min(0.20, (0.12 - i * 0.025) * strength);
       g.gain.setValueAtTime(0.001, start);
       g.gain.linearRampToValueAtTime(Math.max(0.015, peak), start + 0.007);
       g.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
       src.connect(bp);
-      bp.connect(g);
+      bp.connect(lp);
+      lp.connect(g);
       g.connect(compressor);
       src.start(start);
       src.stop(start + dur + 0.01);
@@ -959,8 +986,7 @@ export function createSoundEngine() {
   }
 
   /**
-   * Rhythmic ignition-cut rev-limiter pop ("kesici sesi": rat-tat-tat-tat).
-   * Tuned per exhaust: muted thup on Stock, crisp mechanical pop on Titanium, deep throaty bass pop on Dual Pipe.
+   * Rhythmic ignition-cut rev-limiter pop ("kesici sesi": rat-tat-tat-tat), strictly low-pass filtered below 500 Hz.
    */
   function playLimiterPop(exhaustId = currentExhaustId, chassisId = currentChassisId) {
     if (!initialized || !ctx || muted || ctx.state !== "running") return;
@@ -975,28 +1001,34 @@ export function createSoundEngine() {
     bp.type = "bandpass";
     const centerHz =
       exhaustId === "stock"
-        ? 210
+        ? 190
         : exhaustId === "dual_pipe"
-        ? Math.max(150, p.chamberHz * 0.95)
-        : Math.min(620, Math.max(320, p.chamberHz * 1.45));
+        ? Math.min(260, Math.max(140, p.chamberHz * 0.85))
+        : Math.min(430, Math.max(260, p.chamberHz * 1.15));
     bp.frequency.setValueAtTime(centerHz, t);
-    bp.Q.value = exhaustId === "ti_single" ? 2.2 : 1.3;
+    bp.Q.value = exhaustId === "ti_single" ? 1.35 : 1.1;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(Math.min(480, ex.postSatCutoffHz), t);
+    lp.Q.value = 0.7;
 
     const g = ctx.createGain();
-    const peak = Math.min(0.26, 0.2 * ex.limiterPopGain);
+    const peak = Math.min(0.28, 0.22 * ex.limiterPopGain);
     g.gain.setValueAtTime(0.001, t);
     g.gain.linearRampToValueAtTime(Math.max(0.02, peak), t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
 
     src.connect(bp);
-    bp.connect(g);
+    bp.connect(lp);
+    lp.connect(g);
     g.connect(compressor);
     src.start(t);
     src.stop(t + 0.062);
   }
 
   /**
-   * Deep throaty exhaust backfire pop on high-RPM shift / redline (muffled bass thump on Dual Pipe, crisp on Titanium, silent on Stock).
+   * Deep throaty exhaust backfire pop on high-RPM shift / redline, strictly low-pass filtered below 500 Hz.
    */
   function playBackfirePop(exhaustId = currentExhaustId) {
     if (!initialized || !ctx || muted || ctx.state !== "running") return;
@@ -1009,9 +1041,10 @@ export function createSoundEngine() {
 
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    const startHz = exhaustId === "dual_pipe" ? 360 : 620;
+    const startHz = exhaustId === "dual_pipe" ? 340 : 470;
     lp.frequency.setValueAtTime(startHz, t);
     lp.frequency.exponentialRampToValueAtTime(85, t + 0.11);
+    lp.Q.value = 0.7;
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(Math.min(0.32, 0.24 * ex.popGain), t);
@@ -1025,10 +1058,11 @@ export function createSoundEngine() {
   }
 
   /**
-   * Deep exhaust overrun burbles / muffled pops on high-RPM throttle lift.
+   * Deep exhaust overrun burbles / muffled pops on high-RPM throttle lift, strictly < 500 Hz & Q <= 1.35.
    */
   function playOverrunCrackles(intensity = 0.7, exhaustId = currentExhaustId) {
     if (!initialized || !ctx || muted || ctx.state !== "running") return;
+    const ex = EXHAUST_PROFILES[exhaustId] || EXHAUST_PROFILES.stock;
     const isDual = exhaustId === "dual_pipe";
     const t = ctx.currentTime;
     const count = isDual ? 3 : 2;
@@ -1040,9 +1074,13 @@ export function createSoundEngine() {
 
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      // Deep throaty bass burble for Dual Pipe (160-280 Hz); tighter mid-low burble for Titanium (380-540 Hz)
-      bp.frequency.setValueAtTime(isDual ? 190 + i * 45 : 420 + i * 75, start);
-      bp.Q.value = isDual ? 1.4 : 2.1;
+      bp.frequency.setValueAtTime(isDual ? 170 + i * 35 : 320 + i * 45, start);
+      bp.Q.value = isDual ? 1.2 : 1.35;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(Math.min(480, ex.postSatCutoffHz), start);
+      lp.Q.value = 0.7;
 
       const g = ctx.createGain();
       const peak = Math.min(0.24, (0.16 - i * 0.03) * intensity);
@@ -1051,7 +1089,8 @@ export function createSoundEngine() {
       g.gain.exponentialRampToValueAtTime(0.001, start + (isDual ? 0.08 : 0.052));
 
       src.connect(bp);
-      bp.connect(g);
+      bp.connect(lp);
+      lp.connect(g);
       g.connect(compressor);
       src.start(start);
       src.stop(start + 0.09);
