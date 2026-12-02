@@ -85,6 +85,7 @@ export function createCarState(id, name, config, vehicleCfgOverride = null, visu
     shiftFeedbackText: "",
     shiftFeedbackTimer: 0,
     revLimiterActive: false,
+    revLimiterCut: false,
     revLimiterClock: 0,
     nosRemainingSec: v.nosDurationSec,
     nosActive: false,
@@ -246,22 +247,25 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
     car.rpm += (targetRpm - car.rpm) * Math.min(1, dt * rpmResponse);
   }
 
-  // 4. REV LIMITER BOUNCE AT REDLINE
+  // 4. AUTHENTIC IGNITION-CUT REV LIMITER BOUNCE ("KESİCİ SESİ": rat-tat-tat-tat -250 RPM oscillation)
   let fuelCut = false;
-  if (car.rpm >= v.revLimiterRpm) {
+  car.revLimiterCut = false;
+  if (car.rpm >= v.revLimiterRpm - 30 || (car.revLimiterActive && throttle && car.rpm >= v.revLimiterRpm - 280)) {
     car.revLimiterActive = true;
-    const pulse = Math.sin(car.revLimiterClock * TWO_PI * 14);
-    if (pulse >= 0) {
+    // Rhythmic 12.5 Hz ignition cut cycle
+    const cycle = (car.revLimiterClock * 12.5) % 1;
+    if (cycle < 0.48) {
       fuelCut = true;
-      car.rpm = v.revLimiterRpm - 140;
-      if (car.backfireTimer < 0.03) {
+      car.revLimiterCut = true;
+      car.rpm = v.revLimiterRpm - 250;
+      if (car.backfireTimer < 0.025) {
         car.sparkBurstPending = true;
       }
-      car.backfireTimer = Math.max(car.backfireTimer, 0.09);
+      car.backfireTimer = Math.max(car.backfireTimer, 0.085);
     } else {
       car.rpm = v.revLimiterRpm;
     }
-  } else if (car.rpm < v.redlineRpm - 80) {
+  } else if (car.rpm < v.redlineRpm - 180 || !throttle) {
     car.revLimiterActive = false;
   }
 

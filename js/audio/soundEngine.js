@@ -257,50 +257,53 @@ const ENGINE_PROFILES = {
  * Swapping exhausts changes muffled/throaty growl resonance and texture — NOT just volume!
  */
 const EXHAUST_PROFILES = {
-  // Stok: Smooth, quiet, tightly muffled factory muffler (~280 Hz idle -> ~430 Hz WOT, zero overrun pops)
+  // Stok: Tightly muffled, smooth factory tone (~260-300 Hz low-pass cutoff, clean airflow, zero overrun pops)
   stock: {
-    lpIdleHz: 260,
-    lpWotHz: 430,
+    lpIdleHz: 250,
+    lpWotHz: 305,
     subShelfDb: 1.5,
     subShelfHz: 110,
-    raspHz: 460,
-    raspQ: 1.5,
-    raspGainDb: -3.5,
+    raspHz: 420,
+    raspQ: 1.4,
+    raspGainDb: -4.0,
     drive: 4,
-    gainComp: 1.04, // Loudness-compensated against ti_single & dual_pipe
+    gainComp: 1.06,
     popGain: 0.0,
+    limiterPopGain: 0.24, // Subtle muted factory ignition-cut pulse
     burbleChance: 0.0,
     bovMult: 0.65
   },
 
-  // Titanyum Tek: Crisp mid-low mechanical rasp (350-650 Hz formant), short tight burbles on throttle lift
+  // Titanyum Tek: Crisp mid-low mechanical rasp (350-650 Hz formant), sharper bark & brief tight burbles
   ti_single: {
     lpIdleHz: 420,
-    lpWotHz: 740, // Strictly below harsh >850 Hz buzz!
+    lpWotHz: 680,
     subShelfDb: 2.0,
     subShelfHz: 120,
-    raspHz: 495, // Crisp 350-650 Hz titanium mechanical rasp
-    raspQ: 2.4,
-    raspGainDb: 6.2,
+    raspHz: 495,
+    raspQ: 2.5,
+    raspGainDb: 6.4,
     drive: 11,
-    gainComp: 0.90, // Equal perceived loudness to Stock
+    gainComp: 0.90,
     popGain: 0.72,
+    limiterPopGain: 0.78, // Crisp metallic rat-tat-tat limiter cut
     burbleChance: 0.75,
     bovMult: 1.15
   },
 
-  // Çift Çıkış: Deep, muffled, throaty sub-bass growl (70-220 Hz big muffler chamber + deep bass pops)
+  // Çift Çıkış: Deep, muffled, bass-heavy dual-chamber growl (65-210 Hz rich body + deep bassy pops)
   dual_pipe: {
-    lpIdleHz: 310,
-    lpWotHz: 540, // Boğuk ve derin! Never shrill!
-    subShelfDb: 8.5, // Rich 70-220 Hz throaty growl foundation
-    subShelfHz: 165,
-    raspHz: 210, // Wide dual-canister low growl chamber resonance
-    raspQ: 1.9,
-    raspGainDb: 5.5,
+    lpIdleHz: 295,
+    lpWotHz: 510,
+    subShelfDb: 9.0, // Rich 65-210 Hz dual-chamber low-end growl
+    subShelfHz: 155,
+    raspHz: 195,
+    raspQ: 2.0,
+    raspGainDb: 5.8,
     drive: 14,
-    gainComp: 0.84, // Equal perceived loudness — deeper & throatier, not louder!
+    gainComp: 0.83, // Loudness-equalized — deeper & throatier, never louder!
     popGain: 0.95,
+    limiterPopGain: 0.96, // Deep bassy throaty boom-bap-bap kesici pops!
     burbleChance: 1.0,
     bovMult: 1.18
   }
@@ -447,6 +450,7 @@ export function createSoundEngine() {
   let cylinderIndex = 0;
   let lastThrottle = false;
   let lastRpm = 950;
+  let lastLimiterCut = false;
   let overrunCooldownUntil = 0;
 
   // Stationary exhaust acoustic chamber nodes (zero continuous engine oscillators!)
@@ -509,7 +513,7 @@ export function createSoundEngine() {
       compressor.release.value = 0.14;
 
       masterGain = ctx.createGain();
-      masterGain.gain.value = muted ? 0 : 0.42;
+      masterGain.gain.value = muted ? 0 : 0.38;
       compressor.connect(masterGain);
       masterGain.connect(ctx.destination);
 
@@ -698,7 +702,7 @@ export function createSoundEngine() {
       // Ignore storage errors
     }
     if (initialized && masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0 : 0.42, ctx.currentTime, 0.03);
+      masterGain.gain.setTargetAtTime(muted ? 0 : 0.38, ctx.currentTime, 0.03);
     }
   }
 
@@ -781,6 +785,8 @@ export function createSoundEngine() {
     rpm = 950,
     maxRpm = 7600,
     throttle = false,
+    revLimiterActive = false,
+    revLimiterCut = false,
     wheelSpin = 0,
     isBurningOut = false,
     nosActive = false,
@@ -793,6 +799,7 @@ export function createSoundEngine() {
     if (!active || muted) {
       silenceLoops();
       lastThrottle = false;
+      lastLimiterCut = false;
       nextFireTime = t;
       return;
     }
@@ -805,6 +812,12 @@ export function createSoundEngine() {
     const ex = EXHAUST_PROFILES[currentExhaustId];
     const rpmClamped = Math.max(750, rpm);
     const rpmNorm = Math.max(0, Math.min(1.15, (rpmClamped - 800) / Math.max(1000, maxRpm - 800)));
+
+    // 0. Rhythmic Ignition-Cut Rev-Limiter Pop ("Kesici Sesi": rat-tat-tat-tat)
+    if (revLimiterCut && !lastLimiterCut) {
+      playLimiterPop(currentExhaustId, currentChassisId);
+    }
+    lastLimiterCut = Boolean(revLimiterCut);
 
     // 1. Overrun exhaust burbles & BOV flutter when lifting off throttle from high RPM
     if (lastThrottle && !throttle && lastRpm > 4100 && t > overrunCooldownUntil) {
@@ -820,13 +833,13 @@ export function createSoundEngine() {
     lastRpm = rpmClamped;
 
     // 2. Schedule discrete cylinder combustion impulses in a 55ms lookahead window
+    // During ignition-cut half-cycle of rev-limiter bounce, combustion firing literally pauses!
     if (nextFireTime < t - 0.04) {
       nextFireTime = t;
     }
 
     // 4-stroke firing rate = (RPM / 60) * (cylinders / 2)
     let rawFiringsPerSec = (rpmClamped / 60) * (p.cylinders * 0.5);
-    // Keep active Web Audio node rate ultra-light on mobile while retaining full firing texture
     const maxNodeRate = 92;
     const groupFactor = rawFiringsPerSec > maxNodeRate ? rawFiringsPerSec / maxNodeRate : 1;
     const effectiveRate = Math.max(10, rawFiringsPerSec / groupFactor);
@@ -836,17 +849,21 @@ export function createSoundEngine() {
     const lookaheadEnd = t + 0.055;
     let scheduledThisFrame = 0;
 
-    while (nextFireTime < lookaheadEnd && scheduledThisFrame < 6) {
-      scheduleCombustionPulse(nextFireTime, p, rpmClamped, maxRpm, throttle, groupFactor);
+    if (revLimiterCut) {
+      // Advance clock cleanly through the ignition-cut gap without firing cylinders
+      nextFireTime = Math.max(nextFireTime, t + 0.02);
+    } else {
+      while (nextFireTime < lookaheadEnd && scheduledThisFrame < 6) {
+        scheduleCombustionPulse(nextFireTime, p, rpmClamped, maxRpm, throttle, groupFactor);
 
-      const patIdx = cylinderIndex % p.firingPattern.length;
-      // Uneven firing interval strongest at idle/mid (choppy V8 lope, 5-cyl warble, rotary brap!)
-      const patternFactor = 1 + (p.firingPattern[patIdx] - 1) * (0.35 + 0.65 * idleBlend);
-      const jitter = 1 + (Math.random() * 2 - 1) * p.idleJitter * idleBlend;
+        const patIdx = cylinderIndex % p.firingPattern.length;
+        const patternFactor = 1 + (p.firingPattern[patIdx] - 1) * (0.35 + 0.65 * idleBlend);
+        const jitter = 1 + (Math.random() * 2 - 1) * p.idleJitter * idleBlend;
 
-      nextFireTime += Math.max(0.009, baseIntervalSec * patternFactor * jitter);
-      cylinderIndex++;
-      scheduledThisFrame++;
+        nextFireTime += Math.max(0.009, baseIntervalSec * patternFactor * jitter);
+        cylinderIndex++;
+        scheduledThisFrame++;
+      }
     }
 
     // 3. Dynamic Exhaust Muffler Chamber & Airflow Bed
@@ -855,8 +872,10 @@ export function createSoundEngine() {
       ex.lpIdleHz + (ex.lpWotHz - ex.lpIdleHz) * Math.pow(rpmNorm, 0.95) * (throttle ? 1.0 : 0.55) + vtecOpen;
     mufflerLP.frequency.setTargetAtTime(Math.min(820, targetLP), t, 0.035);
 
-    const targetOutGain = p.baseGain * ex.gainComp * (throttle ? 0.88 : 0.58) * (0.76 + 0.28 * rpmNorm);
-    engineOutGain.gain.setTargetAtTime(targetOutGain, t, 0.035);
+    // Quick gain dip during ignition cut makes the rat-tat-tat bounce ultra crisp & authentic!
+    const limiterDip = revLimiterCut ? 0.16 : revLimiterActive ? 1.06 : 1.0;
+    const targetOutGain = p.baseGain * ex.gainComp * (throttle ? 0.88 : 0.58) * (0.76 + 0.28 * rpmNorm) * limiterDip;
+    engineOutGain.gain.setTargetAtTime(targetOutGain, t, revLimiterCut ? 0.008 : 0.025);
 
     // Warm low-passed exhaust gas airflow bed
     airflowFilter.frequency.setTargetAtTime(110 + rpmNorm * 240, t, 0.04);
@@ -937,6 +956,43 @@ export function createSoundEngine() {
       src.start(start);
       src.stop(start + dur + 0.01);
     }
+  }
+
+  /**
+   * Rhythmic ignition-cut rev-limiter pop ("kesici sesi": rat-tat-tat-tat).
+   * Tuned per exhaust: muted thup on Stock, crisp mechanical pop on Titanium, deep throaty bass pop on Dual Pipe.
+   */
+  function playLimiterPop(exhaustId = currentExhaustId, chassisId = currentChassisId) {
+    if (!initialized || !ctx || muted || ctx.state !== "running") return;
+    const ex = EXHAUST_PROFILES[exhaustId] || EXHAUST_PROFILES.stock;
+    const p = ENGINE_PROFILES[chassisId] || ENGINE_PROFILES.fiat_linea;
+    const t = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = pinkNoiseBuffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    const centerHz =
+      exhaustId === "stock"
+        ? 210
+        : exhaustId === "dual_pipe"
+        ? Math.max(150, p.chamberHz * 0.95)
+        : Math.min(620, Math.max(320, p.chamberHz * 1.45));
+    bp.frequency.setValueAtTime(centerHz, t);
+    bp.Q.value = exhaustId === "ti_single" ? 2.2 : 1.3;
+
+    const g = ctx.createGain();
+    const peak = Math.min(0.26, 0.2 * ex.limiterPopGain);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(Math.max(0.02, peak), t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(compressor);
+    src.start(t);
+    src.stop(t + 0.062);
   }
 
   /**
@@ -1073,6 +1129,7 @@ export function createSoundEngine() {
     silenceLoops,
     updateContinuous,
     playBovChirp,
+    playLimiterPop,
     playBackfirePop,
     playOverrunCrackles,
     playCountdownBeep,

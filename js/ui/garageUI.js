@@ -58,6 +58,9 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
     rollerAngleRad: 0,
     pitchRad: 0,
     rpm: 950,
+    revLimiterActive: false,
+    revLimiterCut: false,
+    revLimiterClock: 0,
     backfireTimer: 0,
     clockSec: 0
   };
@@ -850,6 +853,18 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
 
       let wheelSpin = 0;
       let revving = false;
+      preview.revLimiterClock += dt;
+      preview.revLimiterCut = false;
+
+      // Engine-specific limiter bounce speed (snappier on VTEC / Rotary / Exotic!)
+      const limiterHz =
+        garageState.selectedChassis === "jdm_hatch" ||
+        garageState.selectedChassis === "rotary_fd" ||
+        garageState.selectedChassis === "super_hyper"
+          ? 14.0
+          : garageState.selectedChassis === "muscle_v8"
+          ? 10.5
+          : 12.2;
 
       if (dyno.running) {
         dyno.progress += dt / dyno.durationSec;
@@ -858,6 +873,8 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           dyno.progress = 1;
           dyno.running = false;
           dyno.hasResult = true;
+          preview.revLimiterActive = false;
+          preview.revLimiterCut = false;
           preview.backfireTimer = 0.28;
           if (soundEngine) {
             soundEngine.playBackfirePop(garageState.visuals.exhaustId);
@@ -877,32 +894,61 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           showToast(`Dyno tamamlandı: ${dyno.data.maxHp} HP / ${dyno.data.maxTorqueNm} Nm`);
         }
 
-        const rpmSpan = v.redlineRpm - v.idleRpm;
-        preview.rpm = v.idleRpm + rpmSpan * dyno.progress;
-        const omega = 18 + dyno.progress * 72;
+        const sweepFrac = Math.min(1, dyno.progress / 0.91);
+        const rpmSpan = v.revLimiterRpm - v.idleRpm;
+        if (dyno.progress >= 0.91 && dyno.running) {
+          // Brief authentic redline rev-limiter bounce at the top of the Dyno pull!
+          preview.revLimiterActive = true;
+          const cyc = (preview.revLimiterClock * limiterHz) % 1;
+          if (cyc < 0.48) {
+            preview.revLimiterCut = true;
+            preview.rpm = v.revLimiterRpm - 250;
+            preview.backfireTimer = 0.09;
+          } else {
+            preview.rpm = v.revLimiterRpm;
+          }
+        } else {
+          preview.revLimiterActive = false;
+          preview.rpm = v.idleRpm + rpmSpan * sweepFrac;
+        }
+
+        const omega = 18 + sweepFrac * 72;
         preview.wheelAngleRad = (preview.wheelAngleRad + omega * dt) % (Math.PI * 2);
         preview.rollerAngleRad = (preview.rollerAngleRad - omega * 1.45 * dt) % (Math.PI * 2);
-        preview.pitchRad += (-0.026 * dyno.progress - preview.pitchRad) * Math.min(1, dt * 10);
+        preview.pitchRad += (-0.026 * sweepFrac - preview.pitchRad) * Math.min(1, dt * 10);
         wheelSpin = dyno.progress > 0.65 ? 0.45 : 0;
-
-        if (dyno.progress > 0.9) {
-          preview.backfireTimer = 0.14;
-        }
 
         const liveRpmEl = document.getElementById("dynoLiveRpm");
         if (liveRpmEl) liveRpmEl.textContent = `Devir: ${Math.round(preview.rpm)} RPM`;
         drawDynoChart();
       } else if (preview.revHeld) {
         revving = true;
-        preview.rpm += (v.redlineRpm - preview.rpm) * Math.min(1, dt * 7);
+        const revRate =
+          garageState.selectedChassis === "super_hyper" || garageState.selectedChassis === "rotary_fd" ? 10.5 : 8.2;
+        if (!preview.revLimiterActive) {
+          preview.rpm += (v.revLimiterRpm + 260 - preview.rpm) * Math.min(1, dt * revRate);
+        }
+
+        // Authentic ignition-cut rev-limiter bounce ("kesici sesi": rat-tat-tat-tat between redline and -250 RPM)
+        if (preview.rpm >= v.revLimiterRpm - 25 || preview.revLimiterActive) {
+          preview.revLimiterActive = true;
+          const cyc = (preview.revLimiterClock * limiterHz) % 1;
+          if (cyc < 0.48) {
+            preview.revLimiterCut = true;
+            preview.rpm = v.revLimiterRpm - 250;
+            preview.backfireTimer = 0.09;
+          } else {
+            preview.rpm = v.revLimiterRpm;
+          }
+        }
+
         preview.wheelAngleRad = (preview.wheelAngleRad + 42 * dt) % (Math.PI * 2);
         preview.rollerAngleRad = (preview.rollerAngleRad - 58 * dt) % (Math.PI * 2);
         preview.pitchRad += (-0.02 - preview.pitchRad) * Math.min(1, dt * 10);
         wheelSpin = 0.35;
-        if (preview.rpm >= v.redlineRpm - 300) {
-          preview.backfireTimer = 0.12;
-        }
       } else {
+        preview.revLimiterActive = false;
+        preview.revLimiterCut = false;
         preview.rpm += (v.idleRpm - preview.rpm) * Math.min(1, dt * 5);
         const targetPitch = preview.brakeHeld ? 0.018 : 0;
         preview.pitchRad += (targetPitch - preview.pitchRad) * Math.min(1, dt * 10);
@@ -918,6 +964,8 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           rpm: preview.rpm,
           maxRpm: v.redlineRpm,
           throttle: dyno.running || preview.revHeld,
+          revLimiterActive: preview.revLimiterActive,
+          revLimiterCut: preview.revLimiterCut,
           wheelSpin: dyno.running ? wheelSpin * 0.45 : 0,
           isBurningOut: false,
           nosActive: false,
@@ -964,17 +1012,18 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
         }
       );
 
-      // Subtle live RPM/Chassis pill on top-left of garage canvas
+      // Subtle live RPM/Chassis pill on top-left of garage canvas (flashes red on rev-limiter bounce!)
       const chassis = CHASSIS_CATALOG.find((c) => c.id === garageState.selectedChassis) || CHASSIS_CATALOG[0];
-      const pillText = `${chassis.name}  |  ${Math.round(preview.rpm)} RPM`;
+      const limiterTag = preview.revLimiterActive ? "  [KESİCİ]" : "";
+      const pillText = `${chassis.name}  |  ${Math.round(preview.rpm)} RPM${limiterTag}`;
       garageCtx.font = "bold 11px Consolas, monospace";
       const pillW = Math.max(200, Math.round(garageCtx.measureText(pillText).width + 20));
       garageCtx.fillStyle = "rgba(11, 17, 32, 0.8)";
       garageCtx.fillRect(10, 10, pillW, 24);
-      garageCtx.strokeStyle = "#263450";
+      garageCtx.strokeStyle = preview.revLimiterActive ? "#ef4444" : "#263450";
       garageCtx.lineWidth = 1;
       garageCtx.strokeRect(10.5, 10.5, pillW - 1, 23);
-      garageCtx.fillStyle = "#e2e8f0";
+      garageCtx.fillStyle = preview.revLimiterActive ? "#fca5a5" : "#e2e8f0";
       garageCtx.textAlign = "left";
       garageCtx.fillText(pillText, 18, 26);
     }

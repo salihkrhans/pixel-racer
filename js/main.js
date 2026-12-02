@@ -465,11 +465,13 @@ function stepSimulation(dt) {
   recordSkidmark(playerCar, "player");
   recordSkidmark(opponentCar, "opponent");
 
-  // Emit bright exhaust spark particles & backfire audio on shifts / rev-limiter bounces
+  // Emit bright exhaust spark particles & upshift backfire audio (rev-limiter triggers rhythmic playLimiterPop)
   if (playerCar.sparkBurstPending) {
     playerCar.sparkBurstPending = false;
     emitExhaustSparks(playerCar, 360);
-    soundEngine.playBackfirePop(playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId);
+    if (!playerCar.revLimiterActive) {
+      soundEngine.playBackfirePop(playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId);
+    }
   }
   if (opponentCar.sparkBurstPending) {
     opponentCar.sparkBurstPending = false;
@@ -717,6 +719,8 @@ function gameLoop(nowMs) {
       rpm: playerCar.rpm,
       maxRpm: playerCar.vehicleCfg?.redlineRpm || CONFIG.vehicle.redlineRpm,
       throttle: ctrl.throttle,
+      revLimiterActive: playerCar.revLimiterActive,
+      revLimiterCut: playerCar.revLimiterCut,
       wheelSpin: playerCar.wheelSpin,
       isBurningOut: playerCar.isBurningOut,
       nosActive: playerCar.nosActive,
