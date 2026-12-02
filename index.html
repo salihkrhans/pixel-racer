@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gece Vitesi: Pixel Drag</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== ANA MENÜ ==================== -->
+    <section id="menuScreen" class="screen menu-screen" aria-label="Ana Menü">
+      <header class="menu-topbar">
+        <div class="brand-block">
+          <h1 class="brand-title">GECE VİTESİ: PİXEL DRAG</h1>
+          <p class="brand-sub">400m Gece Sokak Yarışı • Fizik &amp; Garaj</p>
+        </div>
+
+        <div class="menu-topbar-right">
+          <div class="env-controls" aria-label="Hava ve Zaman Ayarı">
+            <div class="env-group" role="group" aria-label="Zaman">
+              <span class="env-label">Zaman</span>
+              <button class="env-btn" type="button" data-env-time="day">Gündüz</button>
+              <button class="env-btn" type="button" data-env-time="night">Gece</button>
+            </div>
+            <div class="env-group" role="group" aria-label="Mevsim">
+              <span class="env-label">Mevsim</span>
+              <button class="env-btn" type="button" data-env-season="summer">Yaz</button>
+              <button class="env-btn" type="button" data-env-season="winter">Kış</button>
+            </div>
+          </div>
+          <div class="cash-pill compact" aria-label="Bakiye">
+            <span class="cash-label">BAKİYE</span>
+            <strong id="menuCash">25.000 ₺</strong>
+          </div>
+        </div>
+      </header>
+
+      <div class="menu-showcase">
+        <div class="menu-canvas-frame">
+          <canvas id="menuCanvas" width="900" height="270" aria-label="Gece Vitesi Garaj Önizleme"></canvas>
+        </div>
+        <div id="menuCarMeta" class="menu-car-meta">90'lar JDM Hatchback • 365 HP • 1120 kg</div>
+      </div>
+
+      <div class="menu-bottom-dock">
+        <div class="career-panel" aria-label="Kariyer Ligi">
+          <div class="career-panel-head">
+            <span class="career-panel-title">KARİYER LİGİ (4 EKİP)</span>
+            <span id="careerActiveSummary" class="career-active-summary">1. Liman Tayfası • Kaptan Deniz • Ödül: 2.500 ₺</span>
+          </div>
+          <div id="careerCrewGrid" class="career-crew-grid"></div>
+        </div>
+
+        <footer class="menu-actions">
+          <button id="btnMenuStartRace" class="action-btn btn-primary" type="button">Yarışa Başla</button>
+          <button id="btnMenuOpenGarage" class="action-btn btn-secondary" type="button">Garaj</button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==================== GARAJ & DYNO ==================== -->
+    <section id="garageScreen" class="screen garage-screen hidden" aria-label="Garaj">
+      <header class="garage-header">
+        <div class="garage-title-group">
+          <h2>GARAJ &amp; AYAR</h2>
+          <span id="demoBadge" class="demo-badge">DEMO SÜRÜMÜ • TÜM ARAÇLAR VE PARÇALAR AÇIK</span>
+          <span id="garageToast" class="garage-toast" aria-live="polite"></span>
+        </div>
+
+        <div class="garage-stats-strip">
+          <div class="stat-chip"><span>GÜÇ</span><strong id="statHp">- HP</strong></div>
+          <div class="stat-chip"><span>AĞIRLIK</span><strong id="statMass">- kg</strong></div>
+          <div class="stat-chip"><span>TUTUŞ</span><strong id="statGrip">- μ</strong></div>
+        </div>
+
+        <div class="garage-header-right">
+          <div class="cash-pill compact">
+            <span class="cash-label">BAKİYE</span>
+            <strong id="garageCash">25.000 ₺</strong>
+          </div>
+          <button id="btnGarageMenu" class="small-nav-btn" type="button">Ana Menü</button>
+          <button id="btnGarageRace" class="small-nav-btn accent" type="button">Yarışa Başla</button>
+        </div>
+      </header>
+
+      <div class="garage-stage">
+        <canvas id="garageCanvas" width="840" height="220" aria-label="Canlı Araç Önizleme"></canvas>
+        <div class="preview-controls" aria-label="Önizleme Kontrolleri">
+          <button id="btnPreviewLights" class="preview-btn is-on" type="button">Far</button>
+          <button id="btnPreviewBrake" class="preview-btn" type="button">Fren</button>
+          <button id="btnPreviewRev" class="preview-btn" type="button">Gaz Ver</button>
+        </div>
+      </div>
+
+      <nav class="garage-tabs" role="tablist" aria-label="Garaj Sekmeleri">
+        <button class="tab-btn is-active" type="button" role="tab" data-tab="body">Kasa &amp; Boya</button>
+        <button class="tab-btn" type="button" role="tab" data-tab="wheels">Jant &amp; Basıklık</button>
+        <button class="tab-btn" type="button" role="tab" data-tab="aero">Aero &amp; Egzoz</button>
+        <button class="tab-btn" type="button" role="tab" data-tab="engine">Motor &amp; Şanzıman</button>
+        <button class="tab-btn" type="button" role="tab" data-tab="dyno">Dyno Testi</button>
+      </nav>
+
+      <div id="garageTabContent" class="garage-tab-content"></div>
+    </section>
+
+    <!-- ==================== 400M DRAG YARIŞI ==================== -->
+    <main id="raceScreen" class="screen game-shell hidden" aria-label="400m Drag Yarışı">
+      <div class="race-topbar">
+        <div class="env-controls compact" aria-label="Pist Hava ve Zaman Ayarı">
+          <div class="env-group" role="group" aria-label="Zaman">
+            <span class="env-label">Zaman</span>
+            <button class="env-btn" type="button" data-env-time="day">Gündüz</button>
+            <button class="env-btn" type="button" data-env-time="night">Gece</button>
+          </div>
+          <div class="env-group" role="group" aria-label="Mevsim">
+            <span class="env-label">Mevsim</span>
+            <button class="env-btn" type="button" data-env-season="summer">Yaz</button>
+            <button class="env-btn" type="button" data-env-season="winter">Kış</button>
+          </div>
+        </div>
+        <div class="race-badges-right">
+          <div id="raceCareerBadge" class="race-career-badge">1. Liman Tayfası • Kaptan Deniz</div>
+          <div id="raceEnvBadge" class="race-env-badge">Yaz Gece • Asfalt 28°C</div>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Gece Vitesi: Pixel Drag"></canvas>
+
+        <section id="summaryOverlay" class="summary-overlay hidden" aria-live="polite">
+          <div class="summary-card">
+            <div id="summaryChapter" class="summary-chapter">1. Liman Tayfası • Kaptan Deniz</div>
+            <h2 id="summaryWinner" class="summary-winner">YARIŞ BİTTİ</h2>
+            <p id="summaryNote" class="summary-note"></p>
+            <div class="summary-grid">
+              <div class="summary-row summary-head">
+                <span>METRİK</span>
+                <span>SEN</span>
+                <span>RAKİP</span>
+              </div>
+              <div class="summary-row">
+                <span>400m Süresi</span>
+                <strong id="pQuarterTime">-</strong>
+                <strong id="oQuarterTime">-</strong>
+              </div>
+              <div class="summary-row">
+                <span>0-100 km/s</span>
+                <strong id="pZeroHundred">-</strong>
+                <strong id="oZeroHundred">-</strong>
+              </div>
+              <div class="summary-row">
+                <span>Bitiş Hızı</span>
+                <strong id="pTrapSpeed">-</strong>
+                <strong id="oTrapSpeed">-</strong>
+              </div>
+            </div>
+            <div id="summaryPayout" class="summary-payout">Ödül: +0 ₺</div>
+            <div class="summary-actions">
+              <button id="summaryRestartBtn" class="ctrl-btn btn-restart summary-btn" type="button">Yeni Yarış</button>
+              <button id="summaryGarageBtn" class="ctrl-btn btn-menu-return summary-btn" type="button">Garaj / Menü</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <nav class="controls-bar" aria-label="Yarış Kontrolleri">
+        <div class="ctrl-group">
+          <button id="btnBrake" class="ctrl-btn btn-brake" type="button" data-action="brake">
+            <span class="btn-label">Fren</span>
+            <span class="btn-key">S / ↓</span>
+          </button>
+          <button id="btnThrottle" class="ctrl-btn btn-gas" type="button" data-action="throttle">
+            <span class="btn-label">Gaz</span>
+            <span class="btn-key">W / ↑</span>
+          </button>
+        </div>
+
+        <div class="ctrl-group">
+          <button id="btnShiftDown" class="ctrl-btn btn-shift" type="button" data-action="shiftDown">
+            <span class="btn-label">Vites -</span>
+            <span class="btn-key">Q / ←</span>
+          </button>
+          <button id="btnShiftUp" class="ctrl-btn btn-shift" type="button" data-action="shiftUp">
+            <span class="btn-label">Vites +</span>
+            <span class="btn-key">E / →</span>
+          </button>
+        </div>
+
+        <div class="ctrl-group">
+          <button id="btnNos" class="ctrl-btn btn-nos" type="button" data-action="nos">
+            <span class="btn-label">NOS</span>
+            <span class="btn-key">SPACE</span>
+          </button>
+          <button id="btnRestart" class="ctrl-btn btn-restart" type="button" data-action="restart">
+            <span class="btn-label">Yeni Yarış</span>
+            <span class="btn-key">R</span>
+          </button>
+          <button id="btnRaceGarage" class="ctrl-btn btn-menu-return" type="button" data-action="garage">
+            <span class="btn-label">Garaj / Menü</span>
+            <span class="btn-key">ESC</span>
+          </button>
+        </div>
+      </nav>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
