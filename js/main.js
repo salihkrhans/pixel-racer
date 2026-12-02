@@ -54,6 +54,7 @@ const btnShiftUp = document.getElementById("btnShiftUp");
 const btnNos = document.getElementById("btnNos");
 const btnRestart = document.getElementById("btnRestart");
 const btnRaceGarage = document.getElementById("btnRaceGarage");
+const btnSkipWarmup = document.getElementById("btnSkipWarmup");
 
 // Procedural Web Audio API Sound Engine
 const soundEngine = createSoundEngine();
@@ -189,6 +190,7 @@ let activeChapter;
 function createRaceState() {
   return {
     phase: "burnout",
+    burnoutDurationSec: CONFIG.track.burnoutWindowSec,
     phaseTimerSec: 0,
     amberLit: 0,
     greenLit: false,
@@ -257,6 +259,7 @@ function recordSkidmark(car, lane) {
   } else if (raceState.skidmarks.length < 180) {
     const seg = {
       lane,
+      isFwd: car.vehicleCfg?.drivetrain === "FWD",
       startM: Math.max(0, pos - 0.25),
       endM: pos + 0.45,
       alpha
@@ -264,6 +267,21 @@ function recordSkidmark(car, lane) {
     raceState.skidmarks.push(seg);
     raceState.lastSkidByLane[lane] = seg;
   }
+}
+
+function syncSkipWarmupButton() {
+  if (!btnSkipWarmup) return;
+  const show = appMode === "race" && raceState && raceState.phase === "burnout" && !raceState.summaryShown;
+  btnSkipWarmup.classList.toggle("hidden", !show);
+}
+
+function skipWarmupToCountdown() {
+  if (!raceState || raceState.phase !== "burnout") return;
+  raceState.phase = "countdown";
+  raceState.phaseTimerSec = 0;
+  raceState.amberLit = 1;
+  soundEngine.playCountdownBeep(false);
+  syncSkipWarmupButton();
 }
 
 function resetRace() {
@@ -286,6 +304,7 @@ function resetRace() {
   summaryWinner.className = "summary-winner";
   summaryNote.textContent = "";
   summaryPayout.textContent = "";
+  syncSkipWarmupButton();
 }
 
 function formatSeconds(val) {
@@ -423,10 +442,7 @@ function stepSimulation(dt) {
   if (raceState.phase === "burnout") {
     raceState.phaseTimerSec += dt;
     if (raceState.phaseTimerSec >= track.burnoutWindowSec) {
-      raceState.phase = "countdown";
-      raceState.phaseTimerSec = 0;
-      raceState.amberLit = 1;
-      soundEngine.playCountdownBeep(false);
+      skipWarmupToCountdown();
     }
   } else if (raceState.phase === "countdown") {
     raceState.phaseTimerSec += dt;
@@ -519,6 +535,7 @@ function setAppMode(nextMode) {
   if (appMode === "race") {
     resetRace();
   } else {
+    syncSkipWarmupButton();
     soundEngine.silenceLoops();
     garageUI.refresh();
   }
@@ -577,6 +594,11 @@ window.addEventListener("keydown", (e) => {
         flashButton(btnRestart);
       }
       break;
+    case "Enter":
+      if (!e.repeat && raceState && raceState.phase === "burnout") {
+        skipWarmupToCountdown();
+      }
+      break;
     case "Escape":
       if (!e.repeat) {
         setAppMode("garage");
@@ -626,7 +648,8 @@ function triggerPlayerShift(delta) {
       soundEngine.playBovChirp(
         prevRpm / maxRpm,
         playerCar.visualSpec?.chassisId || garageState.selectedChassis,
-        playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId
+        playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId,
+        garageState.upgrades?.engineTurbo || 0
       );
     }
     if (result === "perfect" && raceState?.camera) {
@@ -684,6 +707,12 @@ bindTapButton(btnShiftUp, () => triggerPlayerShift(1));
 bindTapButton(btnShiftDown, () => triggerPlayerShift(-1));
 bindTapButton(btnRestart, () => resetRace());
 bindTapButton(btnRaceGarage, () => setAppMode("garage"));
+
+if (btnSkipWarmup) {
+  btnSkipWarmup.addEventListener("click", () => {
+    skipWarmupToCountdown();
+  });
+}
 
 summaryRestartBtn.addEventListener("click", () => resetRace());
 summaryGarageBtn.addEventListener("click", () => setAppMode("garage"));

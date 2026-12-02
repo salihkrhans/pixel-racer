@@ -216,6 +216,7 @@ export function buildEffectiveVehicleConfig(garageState, baseConfig = CONFIG) {
     optimalShiftMaxRpm,
     redlineRpm,
     revLimiterRpm,
+    revLimiterHz: chassis.revLimiterHz || baseV.revLimiterHz || 12.2,
     maxDisplayRpm,
     finalDrive,
     dragCoeff,
@@ -247,13 +248,17 @@ export function buildEffectiveVehicleConfig(garageState, baseConfig = CONFIG) {
       massKg,
       peakMu,
       finalDrive,
-      estimatedZeroToHundredSec: dyno.estimatedZeroToHundredSec
+      estimatedZeroToHundredSec: dyno.estimatedZeroToHundredSec,
+      theoreticalTopSpeedKmh: dyno.theoreticalTopSpeedKmh,
+      estimatedQuarterTimeSec: dyno.estimatedQuarterTimeSec,
+      estimatedTrapSpeedKmh: dyno.estimatedTrapSpeedKmh,
+      hitsLimiterBefore400m: dyno.hitsLimiterBefore400m
     }
   };
 }
 
 /**
- * Generates HP & Torque curve points across the engine RPM range and estimates 0-100 km/h.
+ * Generates HP & Torque curve points across the engine RPM range and estimates 0-100 km/h, top speed, and 400m trap speed.
  */
 export function computeDynoSummary(vehicleCfg) {
   const points = [];
@@ -279,8 +284,13 @@ export function computeDynoSummary(vehicleCfg) {
     }
   }
 
-  // Fast physics rollout estimate for 0-100 km/h (with warm tires, optimal shifts, no NOS)
-  const estZeroHundred = estimateZeroToHundred(vehicleCfg);
+  // Theoretical top gear speed at redline with current Final Drive
+  const topGearRatio = vehicleCfg.gearRatios[vehicleCfg.gearRatios.length - 1] * vehicleCfg.finalDrive;
+  const wheelCirc = Math.PI * 2 * vehicleCfg.tireRadiusM;
+  const theoreticalTopSpeedKmh = Math.round(((vehicleCfg.redlineRpm / Math.max(0.1, topGearRatio)) / 60) * wheelCirc * 3.6);
+
+  // Fast physics rollout estimate for 0-100 km/h and 400m trap speed (warm tires, optimal shifts, no NOS)
+  const rollout = estimateQuarterMileRollout(vehicleCfg);
 
   return {
     points,
@@ -288,44 +298,73 @@ export function computeDynoSummary(vehicleCfg) {
     maxHpRpm,
     maxTorqueNm: Math.round(maxTorqueNm),
     maxTorqueRpm,
-    estimatedZeroToHundredSec: estZeroHundred
+    theoreticalTopSpeedKmh,
+    estimatedZeroToHundredSec: rollout.zeroToHundredSec,
+    estimatedQuarterTimeSec: rollout.quarterTimeSec,
+    estimatedTrapSpeedKmh: rollout.trapSpeedKmh,
+    hitsLimiterBefore400m: rollout.hitsLimiterBefore400m
   };
 }
 
-function estimateZeroToHundred(v) {
-  const dt = 0.02;
+function estimateQuarterMileRollout(v) {
+  const dt = 0.015;
+  let posM = 0;
   let speedMs = 0;
   let gear = 1;
   let shiftTimer = 0;
   let elapsed = 0;
-  const targetMs = 100 / 3.6;
+  let zeroToHundredSec = null;
+  let hitsLimiterBefore400m = false;
+  const target100Ms = 100 / 3.6;
   const wheelCirc = Math.PI * 2 * v.tireRadiusM;
+  const maxGear = v.gearRatios.length - 1;
   const maxGrip = v.tire.peakMu * v.massKg * 9.81 * 1.07;
 
-  while (speedMs < targetMs && elapsed < 15) {
+  while (posM < 400 && elapsed < 25) {
     elapsed += dt;
     if (shiftTimer > 0) {
       shiftTimer -= dt;
+      posM += speedMs * dt;
       continue;
     }
+
     const totalRatio = v.gearRatios[gear] * v.finalDrive;
     const coupledRpm = (speedMs / wheelCirc) * 60 * totalRatio;
-    const rpm = Math.max(speedMs < 5 ? 4200 : v.idleRpm, Math.min(v.redlineRpm, coupledRpm));
-    const torque = sampleTorqueCurve(rpm, v.torqueCurve);
-    const driveF = (torque * totalRatio * v.drivetrainEfficiency) / v.tireRadiusM;
+    const topGearLimiter = gear === maxGear && coupledRpm >= v.revLimiterRpm - 30;
+    if (topGearLimiter) {
+      hitsLimiterBefore400m = true;
+    }
+
+    const rpm = Math.max(speedMs < 5 ? 4200 : v.idleRpm, Math.min(v.revLimiterRpm, coupledRpm));
+    let driveF = 0;
+    if (!topGearLimiter) {
+      const torque = sampleTorqueCurve(rpm, v.torqueCurve);
+      driveF = (torque * totalRatio * v.drivetrainEfficiency) / v.tireRadiusM;
+    }
+
     const tractionF = driveF > maxGrip ? maxGrip * 0.92 : driveF;
     const dragF = 0.5 * v.airDensity * v.dragCoeff * v.frontalAreaM2 * speedMs * speedMs;
     const rollF = v.rollingResistanceCoeff * v.massKg * 9.81;
-    const accel = Math.max(0, (tractionF - dragF - rollF) / v.massKg);
-    speedMs += accel * dt;
+    const accel = (tractionF - dragF - rollF) / v.massKg;
+    speedMs = Math.max(0, speedMs + accel * dt);
+    posM += speedMs * dt;
 
-    if (coupledRpm >= v.optimalShiftMinRpm + 350 && gear < v.gearRatios.length - 1) {
+    if (zeroToHundredSec === null && speedMs >= target100Ms) {
+      zeroToHundredSec = elapsed;
+    }
+
+    if (coupledRpm >= v.optimalShiftMinRpm + 350 && gear < maxGear) {
       gear++;
       shiftTimer = v.shiftDelaySec;
     }
   }
 
-  return Number(elapsed.toFixed(2));
+  return {
+    zeroToHundredSec: Number((zeroToHundredSec ?? elapsed).toFixed(2)),
+    quarterTimeSec: Number(elapsed.toFixed(2)),
+    trapSpeedKmh: Math.round(speedMs * 3.6),
+    hitsLimiterBefore400m
+  };
 }
 
 export function getActiveCareerChapter(garageState) {

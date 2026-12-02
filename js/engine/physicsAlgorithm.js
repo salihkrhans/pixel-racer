@@ -80,6 +80,9 @@ export function createCarState(id, name, config, vehicleCfgOverride = null, visu
     brakeHeat: 0,
     shiftTimer: 0,
     perfectShiftTimer: 0,
+    launchBonusTimer: 0,
+    launchEvaluated: false,
+    prevThrottle: false,
     backfireTimer: 0,
     sparkBurstPending: false,
     shiftFeedbackText: "",
@@ -120,9 +123,12 @@ export function requestShift(car, deltaGear, config) {
   car.shiftTimer = v.shiftDelaySec;
 
   if (deltaGear > 0 && prevGear >= 1) {
-    // High-RPM upshift exhaust pop
-    if (car.rpm >= v.optimalShiftMinRpm - 300) {
-      car.backfireTimer = 0.18;
+    // High-RPM upshift exhaust backfire flame & pop
+    const exhaustId = car.visualSpec?.exhaustId || "stock";
+    const isAftermarketExhaust = exhaustId === "ti_single" || exhaustId === "dual_pipe";
+    const flameThreshold = isAftermarketExhaust ? v.optimalShiftMinRpm - 750 : v.optimalShiftMinRpm - 250;
+    if (car.rpm >= flameThreshold) {
+      car.backfireTimer = isAftermarketExhaust ? 0.24 : 0.16;
       car.sparkBurstPending = true;
     }
 
@@ -162,6 +168,9 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
   if (car.perfectShiftTimer > 0) {
     car.perfectShiftTimer = Math.max(0, car.perfectShiftTimer - dt);
   }
+  if (car.launchBonusTimer > 0) {
+    car.launchBonusTimer = Math.max(0, car.launchBonusTimer - dt);
+  }
   if (car.backfireTimer > 0) {
     car.backfireTimer = Math.max(0, car.backfireTimer - dt);
   }
@@ -171,6 +180,19 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
       car.shiftFeedbackText = "";
     }
   }
+
+  // High-RPM throttle lift-off backfire flames on Titanyum Tek / Çift Çıkış
+  const exhaustId = car.visualSpec?.exhaustId || "stock";
+  if (
+    car.prevThrottle &&
+    !throttle &&
+    car.rpm >= v.redlineRpm * 0.58 &&
+    (exhaustId === "ti_single" || exhaustId === "dual_pipe")
+  ) {
+    car.backfireTimer = Math.max(car.backfireTimer, 0.24);
+    car.sparkBurstPending = true;
+  }
+  car.prevThrottle = throttle;
 
   car.revLimiterClock += dt;
   car.tireMu = calculateTireMu(car.tireTempC, tireCfg);
@@ -182,21 +204,28 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
   const isCountdown = raceState.phase === "countdown";
   const isRacing = raceState.phase === "racing";
 
-  // 1. BURNOUT (Brake + Throttle while stationary in Gear >= 1)
-  if (brake && throttle && car.gear >= 1 && car.speedMs < 2.0 && (isBurnoutWindow || isCountdown || isRacing)) {
+  // 1. TIRE WARMUP / BURNOUT:
+  // - During "LASTİK ISITMA" (burnout phase): holding GAZ alone engages line-lock and spins driven wheels!
+  // - During countdown/racing: Brake + Throttle while stationary also allows burnout.
+  const warmupBurnout = isBurnoutWindow && throttle && car.gear >= 1 && car.speedMs < 2.0;
+  const manualBurnout = brake && throttle && car.gear >= 1 && car.speedMs < 2.0 && (isCountdown || isRacing);
+  if (warmupBurnout || manualBurnout) {
     car.isBurningOut = true;
+    car.isBraking = true; // Line-lock holds the car planted at the staging line
     car.speedMs = 0;
     car.accelerationMs2 = 0;
-    car.wheelSpin = 0.88;
+    car.wheelSpin = 0.94;
 
-    const targetBurnoutRpm = Math.min(v.redlineRpm - 600, 6200) + Math.sin(car.revLimiterClock * 26) * 260;
+    const targetBurnoutRpm = Math.min(v.redlineRpm - 550, 6200) + Math.sin(car.revLimiterClock * 26) * 260;
     car.rpm += (targetBurnoutRpm - car.rpm) * Math.min(1, dt * 10);
     car.revLimiterActive = false;
+    car.revLimiterCut = false;
 
-    // Slight rear squat during burnout
-    car.pitchRad += (-0.018 - car.pitchRad) * Math.min(1, dt * 10);
+    // Slight suspension reaction during burnout (rear squat for RWD/AWD, slight front tug for FWD)
+    const targetBurnoutPitch = v.drivetrain === "FWD" ? 0.012 : -0.02;
+    car.pitchRad += (targetBurnoutPitch - car.pitchRad) * Math.min(1, dt * 10);
 
-    car.wheelAngularVel = 68;
+    car.wheelAngularVel = 74;
     car.wheelAngleRad = (car.wheelAngleRad + car.wheelAngularVel * dt) % TWO_PI;
 
     car.tireTempC = clamp(car.tireTempC + tireCfg.burnoutHeatRate * dt, tireCfg.ambientTempC, tireCfg.maxTempC);
@@ -250,18 +279,19 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
   // 4. AUTHENTIC IGNITION-CUT REV LIMITER BOUNCE ("KESİCİ SESİ": rat-tat-tat-tat -250 RPM oscillation)
   let fuelCut = false;
   car.revLimiterCut = false;
+  const limiterHz = v.revLimiterHz || 12.2;
   if (car.rpm >= v.revLimiterRpm - 30 || (car.revLimiterActive && throttle && car.rpm >= v.revLimiterRpm - 280)) {
     car.revLimiterActive = true;
-    // Rhythmic 12.5 Hz ignition cut cycle
-    const cycle = (car.revLimiterClock * 12.5) % 1;
+    // Rhythmic chassis-specific ignition cut cycle (14 Hz on VTEC/Rotary, 14.5 Hz V10, 10.2 Hz Muscle V8)
+    const cycle = (car.revLimiterClock * limiterHz) % 1;
     if (cycle < 0.48) {
       fuelCut = true;
       car.revLimiterCut = true;
       car.rpm = v.revLimiterRpm - 250;
-      if (car.backfireTimer < 0.025) {
+      if (car.backfireTimer < 0.03) {
         car.sparkBurstPending = true;
       }
-      car.backfireTimer = Math.max(car.backfireTimer, 0.085);
+      car.backfireTimer = Math.max(car.backfireTimer, 0.11);
     } else {
       car.rpm = v.revLimiterRpm;
     }
@@ -274,6 +304,22 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
   // 5. TORQUE, DRIVETRAIN & TRACTION FORCES
   let driveForceN = 0;
   const canMoveForward = !isBurnoutWindow;
+
+  // Evaluate launch tire temperature window once when green-light launch begins
+  if (isRacing && !car.launchEvaluated && throttle && !brake && car.gear >= 1 && car.speedMs < 2.0) {
+    car.launchEvaluated = true;
+    if (car.tireTempC >= tireCfg.optimalMinC && car.tireTempC <= tireCfg.optimalMaxC) {
+      car.launchBonusTimer = 2.2;
+      car.shiftFeedbackText = "OPTİMAL KALKIŞ! (+%12 TUTUŞ)";
+      car.shiftFeedbackTimer = 1.25;
+    } else if (car.tireTempC < tireCfg.optimalMinC - 12) {
+      car.shiftFeedbackText = "SOĞUK LASTİK!";
+      car.shiftFeedbackTimer = 1.0;
+    } else if (car.tireTempC > tireCfg.optimalMaxC) {
+      car.shiftFeedbackText = "AŞIRI SICAK LASTİK!";
+      car.shiftFeedbackTimer = 1.0;
+    }
+  }
 
   if (canMoveForward && car.gear >= 1 && !inShiftDelay && throttle && !fuelCut) {
     let engineTorqueNm = sampleTorqueCurve(car.rpm, v.torqueCurve);
@@ -291,12 +337,13 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
     driveForceN = (engineTorqueNm * totalRatio * v.drivetrainEfficiency) / v.tireRadiusM;
   }
 
-  // Dynamic weight transfer: RWD/AWD gains rear load under acceleration; FWD slightly unloads front axle
+  // Dynamic weight transfer + optimal tire warmup launch traction bonus
   const weightTransferFactor =
     v.drivetrain === "FWD"
       ? 1 - clamp(car.accelerationMs2 / 95, 0, 0.08)
       : 1 + clamp(car.accelerationMs2 / 36, 0, 0.14);
-  const maxTractionForceN = car.tireMu * v.massKg * trackCfg.gravity * weightTransferFactor;
+  const launchBonusMult = car.launchBonusTimer > 0 ? (tireCfg.optimalLaunchBonusMult || 1.12) : 1.0;
+  const maxTractionForceN = car.tireMu * v.massKg * trackCfg.gravity * weightTransferFactor * launchBonusMult;
 
   let effectiveTractionN = driveForceN;
   if (driveForceN > maxTractionForceN && maxTractionForceN > 0) {

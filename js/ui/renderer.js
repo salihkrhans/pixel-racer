@@ -805,8 +805,9 @@ function drawAsphaltLayer(ctx, W, cameraM, env, pal, raceState, config) {
   // Persistent Dark Tire Skidmarks laid down during Burnout & Wheelspin
   if (raceState.skidmarks && raceState.skidmarks.length > 0) {
     for (const sk of raceState.skidmarks) {
-      const x0 = worldToScreenX(sk.startM, cameraM) - 34;
-      const x1 = worldToScreenX(sk.endM, cameraM) - 24;
+      const axleShift = sk.isFwd ? 24 : -34;
+      const x0 = worldToScreenX(sk.startM, cameraM) + axleShift;
+      const x1 = worldToScreenX(sk.endM, cameraM) + axleShift + 10;
       if (x1 < -10 || x0 > W + 10) continue;
       const drawW = Math.max(4, x1 - x0);
       const laneY = sk.lane === "player" ? 356 : 268;
@@ -1006,13 +1007,14 @@ export function drawChristmasTree(ctx, raceState, playerCar) {
     statusColor = "#f87171";
     subText = "Yeşil ışıktan önce hareket ettin";
   } else if (raceState.phase === "burnout") {
-    statusText = "BURNOUT HAZIRLIĞI";
+    const remSec = Math.max(0, (raceState.burnoutDurationSec || 4.5) - raceState.phaseTimerSec);
+    statusText = `LASTİK ISITMA (${remSec.toFixed(1)} sn)`;
     statusColor = "#38bdf8";
-    subText = "Fren + Gaz ile lastikleri 75-95°C ısıt";
+    subText = "GAZ'a basılı tut: lastikleri 75-95°C yeşil banda getir";
   } else if (raceState.phase === "countdown") {
     statusText = "HAZIRLAN...";
     statusColor = "#facc15";
-    subText = "Yeşil ışıkta Fren'i bırak, Gaz'a bas!";
+    subText = "Yeşil ışıkta GAZ'a bas ve kalk!";
   } else if (raceState.phase === "racing") {
     statusText = "KALK!";
     statusColor = "#4ade80";
@@ -1023,22 +1025,68 @@ export function drawChristmasTree(ctx, raceState, playerCar) {
   }
 
   if (statusText) {
+    const isWarmup = raceState.phase === "burnout" && !playerCar.falseStart;
     const bx = tx + tw + 12;
-    const by = ty + 6;
-    ctx.fillStyle = "rgba(11, 17, 32, 0.88)";
-    ctx.fillRect(bx, by, 286, 48);
+    const by = ty + 4;
+    const boxW = isWarmup ? 356 : 292;
+    const boxH = isWarmup ? 78 : 48;
+    ctx.fillStyle = "rgba(11, 17, 32, 0.90)";
+    ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeStyle = statusColor;
     ctx.lineWidth = 2;
-    ctx.strokeRect(bx, by, 286, 48);
+    ctx.strokeRect(bx, by, boxW, boxH);
 
     ctx.fillStyle = statusColor;
-    ctx.font = "bold 16px Consolas, monospace";
+    ctx.font = "bold 15px Consolas, monospace";
     ctx.textAlign = "left";
-    ctx.fillText(statusText, bx + 12, by + 22);
+    ctx.fillText(statusText, bx + 12, by + 21);
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "11px Consolas, monospace";
-    ctx.fillText(subText, bx + 12, by + 39);
+    ctx.fillText(subText, bx + 12, by + 37);
+
+    // Embedded live Lastik Isısı target bar right inside the LASTİK ISITMA panel!
+    if (isWarmup) {
+      const tCfg = playerCar.vehicleCfg?.tire || { optimalMinC: 75, optimalMaxC: 95, maxTempC: 135 };
+      const temp = playerCar.tireTempC;
+      const minC = 10;
+      const pct = Math.max(0, Math.min(1, (temp - minC) / (tCfg.maxTempC - minC)));
+      const optMinPct = (tCfg.optimalMinC - minC) / (tCfg.maxTempC - minC);
+      const optMaxPct = (tCfg.optimalMaxC - minC) / (tCfg.maxTempC - minC);
+
+      const barX = bx + 12;
+      const barY = by + 48;
+      const barW = boxW - 118;
+      const barH = 16;
+
+      ctx.fillStyle = "#080d1a";
+      ctx.fillRect(barX, barY, barW, barH);
+
+      const optX = barX + Math.round(optMinPct * barW);
+      const optW = Math.round((optMaxPct - optMinPct) * barW);
+      ctx.fillStyle = "rgba(34, 197, 94, 0.34)";
+      ctx.fillRect(optX, barY, optW, barH);
+
+      const inOpt = temp >= tCfg.optimalMinC && temp <= tCfg.optimalMaxC;
+      const overHot = temp > tCfg.optimalMaxC;
+      const fillCol = inOpt ? "#22c55e" : overHot ? "#ef4444" : "#38bdf8";
+      ctx.fillStyle = fillCol;
+      ctx.fillRect(barX + 2, barY + 3, Math.round((barW - 4) * pct), barH - 6);
+
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(optX, barY - 2, 2, barH + 4);
+      ctx.fillRect(optX + optW, barY - 2, 2, barH + 4);
+
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+
+      const tag = inOpt ? "OPTİMAL!" : overHot ? "AŞIRI!" : "SOĞUK";
+      ctx.fillStyle = fillCol;
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`${Math.round(temp)}°C ${tag}`, bx + boxW - 10, barY + 12);
+    }
   }
 }
 

@@ -13,7 +13,7 @@ export const CONFIG = {
     lengthM: 400,
     markersM: [0, 50, 100, 200, 300, 400],
     lampSpacingM: 25,
-    burnoutWindowSec: 2.2,
+    burnoutWindowSec: 4.5,
     amberCount: 3,
     amberIntervalSec: 0.6,
     falseStartThresholdM: 0.25,
@@ -54,6 +54,7 @@ export const CONFIG = {
     optimalShiftMaxRpm: 7450,
     redlineRpm: 7600,
     revLimiterRpm: 7850,
+    revLimiterHz: 12.2,
     maxDisplayRpm: 8000,
     // Index 0 = Neutral (N), 1..6 = 6-speed gearbox ratios
     gearRatios: [0, 3.62, 2.28, 1.62, 1.24, 0.98, 0.80],
@@ -88,10 +89,11 @@ export const CONFIG = {
       optimalMinC: 75,
       optimalMaxC: 95,
       maxTempC: 135,
-      coldMu: 0.78,
+      coldMu: 0.72,
       peakMu: 1.24,
-      overheatMinMu: 0.66,
-      burnoutHeatRate: 24.0,
+      overheatMinMu: 0.64,
+      optimalLaunchBonusMult: 1.12,
+      burnoutHeatRate: 26.0,
       wheelspinHeatRate: 14.0,
       baseCoolRate: 1.8,
       airflowCoolFactor: 0.075
@@ -117,6 +119,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.33,
     frontalAreaM2: 2.08,
     redlineRpm: 7800,
+    revLimiterHz: 14.0,
     torqueScale: 0.94,
     lowEndBias: 0.92,
     highEndBias: 1.06
@@ -130,6 +133,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.32,
     frontalAreaM2: 2.12,
     redlineRpm: 7600,
+    revLimiterHz: 11.5,
     torqueScale: 1.02,
     lowEndBias: 1.00,
     highEndBias: 1.02
@@ -143,6 +147,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.29,
     frontalAreaM2: 2.10,
     redlineRpm: 7900,
+    revLimiterHz: 12.5,
     torqueScale: 1.08,
     lowEndBias: 0.98,
     highEndBias: 1.10
@@ -156,6 +161,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.35,
     frontalAreaM2: 2.26,
     redlineRpm: 6900,
+    revLimiterHz: 10.2,
     torqueScale: 1.24,
     lowEndBias: 1.22,
     highEndBias: 0.94
@@ -169,6 +175,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.30,
     frontalAreaM2: 2.14,
     redlineRpm: 8200,
+    revLimiterHz: 13.2,
     torqueScale: 1.15,
     lowEndBias: 1.00,
     highEndBias: 1.16
@@ -182,6 +189,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.33,
     frontalAreaM2: 2.28,
     redlineRpm: 7300,
+    revLimiterHz: 11.8,
     torqueScale: 1.26,
     lowEndBias: 1.24,
     highEndBias: 0.96
@@ -195,6 +203,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.28,
     frontalAreaM2: 2.02,
     redlineRpm: 9000,
+    revLimiterHz: 14.0,
     torqueScale: 0.96,
     lowEndBias: 0.84,
     highEndBias: 1.26
@@ -208,6 +217,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.25,
     frontalAreaM2: 1.98,
     redlineRpm: 8600,
+    revLimiterHz: 14.5,
     torqueScale: 1.32,
     lowEndBias: 1.06,
     highEndBias: 1.22
@@ -227,6 +237,7 @@ export const CHASSIS_CATALOG = [
     dragCoeff: 0.31,
     frontalAreaM2: 2.14,
     redlineRpm: 7000,
+    revLimiterHz: 12.0,
     torqueScale: 0.98,
     lowEndBias: 1.08,
     highEndBias: 0.94

@@ -920,6 +920,62 @@ function drawSpoiler(ctx, geom, spoilerId, paint) {
   }
 }
 
+function drawPixelExhaustFlame(ctx, tipX, tipY, len, isNos, phase) {
+  const x = Math.round(tipX);
+  const y = Math.round(tipY);
+  const l = Math.max(8, Math.round(len));
+  const flicker = phase > 0.5 ? 1 : 0;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+
+  if (isNos) {
+    // High-pressure NOS pixel jet: deep electric blue outer + cyan mid + bright blue-white inner core + hot tip
+    ctx.fillStyle = "rgba(2, 132, 199, 0.72)";
+    ctx.fillRect(x - l, y - 2, l, 5);
+    ctx.fillStyle = "rgba(6, 182, 212, 0.92)";
+    ctx.fillRect(x - Math.round(l * 0.88), y - 2, Math.round(l * 0.88), 4);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(x - Math.round(l * 0.68), y - 1, Math.round(l * 0.68), 3);
+    // Blue-white inner core
+    ctx.fillStyle = "#e0f2fe";
+    ctx.fillRect(x - Math.round(l * 0.44), y - 1, Math.round(l * 0.44), 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - Math.round(l * 0.26), y, Math.round(l * 0.26), 1);
+    // Stepped jagged flame tip & spark pixels
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(x - l - 3 - flicker, y - 1 + flicker, 3, 2);
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(x - l - 5, y, 2, 1);
+  } else {
+    // Backfire / [KESİCİ] pixel flame: fiery orange-red outer tip + bright orange mid + bright blue-white inner core!
+    // Outer red-orange stepped envelope
+    ctx.fillStyle = "rgba(220, 38, 38, 0.82)";
+    ctx.fillRect(x - l, y - 2, Math.round(l * 0.7), 5);
+    ctx.fillRect(x - l - 3 - flicker, y - 1, 4 + flicker, 3);
+    ctx.fillStyle = "#ea580c";
+    ctx.fillRect(x - Math.round(l * 0.85), y - 2, Math.round(l * 0.85), 4);
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(x - Math.round(l * 0.72), y - 1, Math.round(l * 0.72), 3);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(x - Math.round(l * 0.52), y - 1, Math.round(l * 0.52), 2);
+    // Bright blue-white inner core right at the exhaust tip
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(x - Math.round(l * 0.36), y - 1, Math.round(l * 0.36), 3);
+    ctx.fillStyle = "#f0f9ff";
+    ctx.fillRect(x - Math.round(l * 0.24), y, Math.round(l * 0.24), 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - Math.round(l * 0.14), y, Math.round(l * 0.14), 1);
+    // Detached pixel ember flecks shooting rearward
+    ctx.fillStyle = "#fb923c";
+    ctx.fillRect(x - l - 6 + flicker, y - 2 + flicker * 2, 2, 1);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(x - l - 4, y + 1 - flicker, 2, 1);
+  }
+
+  ctx.restore();
+}
+
 function drawExhaust(ctx, geom, exhaustId, nosActive, backfireActive, clockSec) {
   const e = geom.exhaustAnchor;
 
@@ -938,38 +994,27 @@ function drawExhaust(ctx, geom, exhaustId, nosActive, backfireActive, clockSec) 
   } else if (exhaustId === "dual_pipe") {
     ctx.fillStyle = "#cbd5e1";
     ctx.fillRect(e.x - 6, e.y - 2, 7, 2);
-    ctx.fillRect(e.x - 5, e.y + 1, 6, 2);
+    ctx.fillRect(e.x - 5, e.y + 2, 6, 2);
     ctx.fillStyle = "#38bdf8";
     ctx.fillRect(e.x - 6, e.y - 2, 2, 2);
-    ctx.fillRect(e.x - 5, e.y + 1, 2, 2);
+    ctx.fillRect(e.x - 5, e.y + 2, 2, 2);
   }
 
-  if (nosActive) {
-    const pulse = Math.abs(Math.sin(clockSec * 52));
-    const len = Math.round(16 + pulse * 14);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    drawFilledPolygon(
-      ctx,
-      [[e.x - 5, e.y - 2], [e.x - 5 - len, e.y + 1], [e.x - 5, e.y + 4]],
-      "rgba(6, 182, 212, 0.85)"
-    );
-    ctx.fillStyle = "#e0f2fe";
-    ctx.fillRect(e.x - 5 - Math.round(len * 0.55), e.y, Math.round(len * 0.55), 2);
-    ctx.restore();
-  } else if (backfireActive) {
-    const pulse = Math.abs(Math.sin(clockSec * 65));
-    const len = Math.round(10 + pulse * 11);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    drawFilledPolygon(
-      ctx,
-      [[e.x - 5, e.y - 2], [e.x - 5 - len, e.y + 1], [e.x - 5, e.y + 4]],
-      "rgba(249, 115, 22, 0.9)"
-    );
-    ctx.fillStyle = "#fef08a";
-    ctx.fillRect(e.x - 5 - Math.round(len * 0.5), e.y, Math.round(len * 0.5), 2);
-    ctx.restore();
+  if (nosActive || backfireActive) {
+    const isNos = Boolean(nosActive);
+    const pulseA = Math.abs(Math.sin(clockSec * (isNos ? 52 : 68)));
+    const pulseB = Math.abs(Math.cos(clockSec * (isNos ? 48 : 61)));
+    const baseLen = isNos ? 17 + pulseA * 14 : 11 + pulseA * 11;
+
+    if (exhaustId === "dual_pipe") {
+      // Twin pixel exhaust flames from both dual pipes!
+      drawPixelExhaustFlame(ctx, e.x - 6, e.y - 2, baseLen, isNos, pulseA);
+      drawPixelExhaustFlame(ctx, e.x - 5, e.y + 2, Math.max(9, baseLen * (0.88 + pulseB * 0.16)), isNos, pulseB);
+    } else if (exhaustId === "ti_single") {
+      drawPixelExhaustFlame(ctx, e.x - 6, e.y + 1, baseLen * 1.06, isNos, pulseA);
+    } else {
+      drawPixelExhaustFlame(ctx, e.x - 3, e.y + 1, baseLen * 0.82, isNos, pulseA);
+    }
   }
 }
 
@@ -1405,10 +1450,10 @@ export function drawPixelCar(ctx, visualSpec, state = {}, options = {}) {
     ctx.restore();
   }
 
-  // 3. Multi-puff Tire Smoke behind driven tire (front wheel for FWD, rear wheel for RWD/AWD)
+  // 3. Dense Multi-puff Tire Smoke behind driven tire (front wheel for FWD, rear wheel for RWD/AWD)
   if (smokeIntensity > 0.05) {
     const drivenWheelX = visualSpec.drivetrain === "FWD" ? geom.frontWheelX : geom.rearWheelX;
-    drawTireSmoke(ctx, drivenWheelX, LOCAL_GROUND_Y, smokeIntensity, clockSec);
+    drawTireSmoke(ctx, drivenWheelX, LOCAL_GROUND_Y, state.isBurningOut ? 1.35 : smokeIntensity, clockSec);
   }
 
   // 4. Suspended Chassis Body
@@ -1428,14 +1473,17 @@ export function drawPixelCar(ctx, visualSpec, state = {}, options = {}) {
 
   ctx.restore();
 
-  // 5. Rotating Wheels planted on LOCAL_GROUND_Y
+  // 5. Rotating Wheels planted on LOCAL_GROUND_Y (during stationary burnout, only driven axle spins!)
   const rimGlint = timeOfDay === "night" ? lightIntensity : 0;
+  const isFwd = visualSpec.drivetrain === "FWD";
+  const rearAngle = state.isBurningOut && isFwd ? 0 : wheelAngleRad;
+  const frontAngle = state.isBurningOut && !isFwd ? 0 : wheelAngleRad;
   drawWheel(
     ctx,
     geom.rearWheelX,
     LOCAL_GROUND_Y - geom.rearWheelR,
     geom.rearWheelR,
-    wheelAngleRad,
+    rearAngle,
     visualSpec.rimStyle,
     visualSpec.rimColor,
     visualSpec.rideHeight,
@@ -1447,7 +1495,7 @@ export function drawPixelCar(ctx, visualSpec, state = {}, options = {}) {
     geom.frontWheelX,
     LOCAL_GROUND_Y - geom.frontWheelR,
     geom.frontWheelR,
-    wheelAngleRad,
+    frontAngle,
     visualSpec.rimStyle,
     visualSpec.rimColor,
     visualSpec.rideHeight,

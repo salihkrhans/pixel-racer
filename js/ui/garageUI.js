@@ -54,6 +54,7 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
     headlightsOn: true,
     brakeHeld: false,
     revHeld: false,
+    wasRevHeld: false,
     wheelAngleRad: 0,
     rollerAngleRad: 0,
     pitchRad: 0,
@@ -608,13 +609,13 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
       </div>
       <input id="finalDriveSlider" type="range" min="${CONFIG.vehicle.minFinalDrive}" max="${CONFIG.vehicle.maxFinalDrive}" step="0.05" value="${fd.toFixed(2)}" />
       <div class="slider-labels">
-        <span>Uzun Oran / Son Hız (2.90)</span>
+        <span>Uzun Oran / Yüksek Son Hız (2.90)</span>
         <span>Dengeli (3.90)</span>
-        <span>Kısa Oran / İvme (4.90)</span>
+        <span>Kısa Oran / Çabuk Kalkış (4.90)</span>
       </div>
       <div class="slider-head" style="margin-top:4px;border-top:1px solid #222e47;padding-top:6px;">
         <span>Canlı Değerler:</span>
-        <strong id="engineLiveStats">${build.stats.maxHp} HP  |  ${build.stats.massKg} kg  |  Tutuş ${build.stats.peakMu.toFixed(2)} μ  |  Tah. 0-100: ${build.stats.estimatedZeroToHundredSec.toFixed(2)} sn</strong>
+        <strong id="engineLiveStats">${build.stats.maxHp} HP  |  6. Vites: ${build.stats.theoreticalTopSpeedKmh} km/s  |  Tah. 0-100: ${build.stats.estimatedZeroToHundredSec.toFixed(2)} sn  |  400m: ${build.stats.estimatedTrapSpeedKmh} km/s</strong>
       </div>
     `;
 
@@ -628,25 +629,34 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
       dyno.hasResult = false;
       commitChange();
       const updated = buildEffectiveVehicleConfig(garageState, CONFIG);
-      liveStatsEl.textContent = `${updated.stats.maxHp} HP  |  ${updated.stats.massKg} kg  |  Tutuş ${updated.stats.peakMu.toFixed(2)} μ  |  Tah. 0-100: ${updated.stats.estimatedZeroToHundredSec.toFixed(2)} sn`;
+      dyno.data = computeDynoSummary(updated.vehicle);
+      liveStatsEl.textContent = `${updated.stats.maxHp} HP  |  6. Vites: ${updated.stats.theoreticalTopSpeedKmh} km/s  |  Tah. 0-100: ${updated.stats.estimatedZeroToHundredSec.toFixed(2)} sn  |  400m: ${updated.stats.estimatedTrapSpeedKmh} km/s`;
     });
 
     tuneSec.appendChild(box);
     tabContentEl.appendChild(tuneSec);
   }
 
+  function formatFinalDriveMode(fd) {
+    if (fd >= 4.25) return "Kısa Oran • Çabuk Kalkış";
+    if (fd <= 3.55) return "Uzun Oran • Yüksek Son Hız";
+    return "Dengeli Şanzıman";
+  }
+
   function renderDynoTab() {
     const build = buildEffectiveVehicleConfig(garageState, CONFIG);
-    if (!dyno.data) {
-      dyno.data = computeDynoSummary(build.vehicle);
-    }
+    dyno.data = computeDynoSummary(build.vehicle);
 
     const wrap = document.createElement("div");
     wrap.className = "dyno-layout";
 
-    const maxHpText = dyno.hasResult ? `${dyno.data.maxHp} HP @ ${dyno.data.maxHpRpm} RPM` : "Ölçüm Bekleniyor";
-    const maxTqText = dyno.hasResult ? `${dyno.data.maxTorqueNm} Nm @ ${dyno.data.maxTorqueRpm} RPM` : "Ölçüm Bekleniyor";
-    const estText = dyno.hasResult ? `${dyno.data.estimatedZeroToHundredSec.toFixed(2)} sn` : "Ölçüm Bekleniyor";
+    const maxHpText = dyno.hasResult ? `${dyno.data.maxHp} HP @ ${dyno.data.maxHpRpm} RPM` : `${dyno.data.maxHp} HP (Tahmini)`;
+    const maxTqText = dyno.hasResult ? `${dyno.data.maxTorqueNm} Nm @ ${dyno.data.maxTorqueRpm} RPM` : `${dyno.data.maxTorqueNm} Nm (Tahmini)`;
+    const estText = `${dyno.data.estimatedZeroToHundredSec.toFixed(2)} sn`;
+    const trapTag = dyno.data.hitsLimiterBefore400m ? " [KESİCİ]" : "";
+    const trapText = `${dyno.data.estimatedQuarterTimeSec.toFixed(2)} sn • ${dyno.data.estimatedTrapSpeedKmh} km/s${trapTag}`;
+    const topSpeedText = `${dyno.data.theoreticalTopSpeedKmh} km/s`;
+    const fd = garageState.tuning.finalDrive;
 
     wrap.innerHTML = `
       <div class="dyno-chart-wrap">
@@ -655,6 +665,18 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           <span class="legend-hp">■ Beygir Gücü (HP)</span>
           <span class="legend-tq">■ Tork (Nm)</span>
           <span id="dynoLiveRpm">Devir: ${Math.round(preview.rpm)} RPM</span>
+        </div>
+        <div class="slider-box dyno-fd-box">
+          <div class="slider-head">
+            <span>Son Dişli Oranı</span>
+            <strong id="dynoFinalDriveVal">${fd.toFixed(2)} : 1 • ${formatFinalDriveMode(fd)}</strong>
+          </div>
+          <input id="dynoFinalDriveSlider" type="range" min="${CONFIG.vehicle.minFinalDrive}" max="${CONFIG.vehicle.maxFinalDrive}" step="0.05" value="${fd.toFixed(2)}" />
+          <div class="slider-labels">
+            <span>Uzun Oran / Yüksek Son Hız (2.90)</span>
+            <span>Dengeli (3.90)</span>
+            <span>Kısa Oran / Çabuk Kalkış (4.90)</span>
+          </div>
         </div>
       </div>
       <div class="dyno-side">
@@ -665,11 +687,34 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           <div class="dyno-metric-row"><span>Maks. Güç (HP)</span><strong id="dynoMaxHp">${maxHpText}</strong></div>
           <div class="dyno-metric-row"><span>Maks. Tork (Nm)</span><strong id="dynoMaxTq">${maxTqText}</strong></div>
           <div class="dyno-metric-row"><span>Tahmini 0-100 km/s</span><strong id="dynoEst100">${estText}</strong></div>
+          <div class="dyno-metric-row"><span>6. Vites Son Hız</span><strong id="dynoTopSpeed">${topSpeedText}</strong></div>
+          <div class="dyno-metric-row"><span>Tah. 400m / Bitiş Hızı</span><strong id="dynoTrapSpeed" class="${dyno.data.hitsLimiterBefore400m ? "is-warn" : ""}">${trapText}</strong></div>
         </div>
       </div>
     `;
 
     tabContentEl.appendChild(wrap);
+
+    const fdSlider = wrap.querySelector("#dynoFinalDriveSlider");
+    const fdValEl = wrap.querySelector("#dynoFinalDriveVal");
+    const est100El = wrap.querySelector("#dynoEst100");
+    const topSpeedEl = wrap.querySelector("#dynoTopSpeed");
+    const trapEl = wrap.querySelector("#dynoTrapSpeed");
+
+    fdSlider.addEventListener("input", () => {
+      const nextFd = Number(fdSlider.value);
+      garageState.tuning.finalDrive = nextFd;
+      commitChange();
+      const updated = buildEffectiveVehicleConfig(garageState, CONFIG);
+      dyno.data = computeDynoSummary(updated.vehicle);
+      fdValEl.textContent = `${nextFd.toFixed(2)} : 1 • ${formatFinalDriveMode(nextFd)}`;
+      est100El.textContent = `${dyno.data.estimatedZeroToHundredSec.toFixed(2)} sn`;
+      topSpeedEl.textContent = `${dyno.data.theoreticalTopSpeedKmh} km/s`;
+      const warnTag = dyno.data.hitsLimiterBefore400m ? " [KESİCİ]" : "";
+      trapEl.textContent = `${dyno.data.estimatedQuarterTimeSec.toFixed(2)} sn • ${dyno.data.estimatedTrapSpeedKmh} km/s${warnTag}`;
+      trapEl.classList.toggle("is-warn", Boolean(dyno.data.hitsLimiterBefore400m));
+      drawDynoChart();
+    });
 
     const runBtn = wrap.querySelector("#btnRunDyno");
     runBtn.addEventListener("click", () => {
@@ -856,15 +901,20 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
       preview.revLimiterClock += dt;
       preview.revLimiterCut = false;
 
-      // Engine-specific limiter bounce speed (snappier on VTEC / Rotary / Exotic!)
-      const limiterHz =
-        garageState.selectedChassis === "jdm_hatch" ||
-        garageState.selectedChassis === "rotary_fd" ||
-        garageState.selectedChassis === "super_hyper"
-          ? 14.0
-          : garageState.selectedChassis === "muscle_v8"
-          ? 10.5
-          : 12.2;
+      // Engine-specific limiter bounce speed (14.0 Hz on VTEC/Rotary, 14.5 Hz V10, 10.2 Hz Muscle V8)
+      const limiterHz = v.revLimiterHz || 12.2;
+
+      // High-RPM throttle lift-off backfire flames on Titanyum Tek / Çift Çıkış
+      const curExhaust = garageState.visuals.exhaustId;
+      if (
+        preview.wasRevHeld &&
+        !preview.revHeld &&
+        preview.rpm >= v.redlineRpm * 0.56 &&
+        (curExhaust === "ti_single" || curExhaust === "dual_pipe")
+      ) {
+        preview.backfireTimer = 0.28;
+      }
+      preview.wasRevHeld = preview.revHeld;
 
       if (dyno.running) {
         dyno.progress += dt / dyno.durationSec;
@@ -884,6 +934,8 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           const maxHpEl = document.getElementById("dynoMaxHp");
           const maxTqEl = document.getElementById("dynoMaxTq");
           const estEl = document.getElementById("dynoEst100");
+          const topSpeedEl = document.getElementById("dynoTopSpeed");
+          const trapEl = document.getElementById("dynoTrapSpeed");
           if (runBtn) {
             runBtn.disabled = false;
             runBtn.textContent = "Dyno Çalıştır";
@@ -891,6 +943,12 @@ export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNav
           if (maxHpEl) maxHpEl.textContent = `${dyno.data.maxHp} HP @ ${dyno.data.maxHpRpm} RPM`;
           if (maxTqEl) maxTqEl.textContent = `${dyno.data.maxTorqueNm} Nm @ ${dyno.data.maxTorqueRpm} RPM`;
           if (estEl) estEl.textContent = `${dyno.data.estimatedZeroToHundredSec.toFixed(2)} sn`;
+          if (topSpeedEl) topSpeedEl.textContent = `${dyno.data.theoreticalTopSpeedKmh} km/s`;
+          if (trapEl) {
+            const warnTag = dyno.data.hitsLimiterBefore400m ? " [KESİCİ]" : "";
+            trapEl.textContent = `${dyno.data.estimatedQuarterTimeSec.toFixed(2)} sn • ${dyno.data.estimatedTrapSpeedKmh} km/s${warnTag}`;
+            trapEl.classList.toggle("is-warn", Boolean(dyno.data.hitsLimiterBefore400m));
+          }
           showToast(`Dyno tamamlandı: ${dyno.data.maxHp} HP / ${dyno.data.maxTorqueNm} Nm`);
         }
 
