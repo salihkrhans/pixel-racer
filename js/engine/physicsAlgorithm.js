@@ -89,6 +89,7 @@ export function createCarState(id, name, config, vehicleCfgOverride = null, visu
     nosRemainingSec: v.nosDurationSec,
     nosActive: false,
     falseStart: false,
+    reactionTimeSec: null,
     timeTo100Sec: null,
     finishTimeSec: null,
     finishSpeedKmh: null,
@@ -360,8 +361,17 @@ export function stepCarPhysics(car, controls, raceState, dt, config) {
     car.falseStart = true;
   }
 
-  // 7. TELEMETRY RECORDING
+  // 7. TELEMETRY RECORDING (Reaction Time, 0-100 km/h, and 400m finish)
   const raceClock = Math.max(0, raceState.raceClockSec);
+
+  if (
+    isRacing &&
+    !car.falseStart &&
+    car.reactionTimeSec === null &&
+    ((throttle && !brake && car.gear >= 1) || car.speedMs >= 0.15)
+  ) {
+    car.reactionTimeSec = Math.max(0.001, raceClock);
+  }
 
   if (car.timeTo100Sec === null && prevSpeed < HUNDRED_KMH_MS && car.speedMs >= HUNDRED_KMH_MS) {
     const frac = (HUNDRED_KMH_MS - prevSpeed) / Math.max(0.0001, car.speedMs - prevSpeed);

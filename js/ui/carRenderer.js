@@ -975,6 +975,7 @@ function drawExhaust(ctx, geom, exhaustId, nosActive, backfireActive, clockSec) 
 
 /**
  * LAYER 3: Asphalt Ground Illumination Pool (Road Contact Projection)
+ * Shortened ~40% with smooth linear gradient fade-out so illumination stays natural ahead of the bumper.
  */
 export function drawHeadlightGroundPool(ctx, visualSpec, state = {}, options = {}) {
   if (options.headlightsOn === false) return;
@@ -983,12 +984,12 @@ export function drawHeadlightGroundPool(ctx, visualSpec, state = {}, options = {
   const anchorX = options.anchorX ?? 0;
   const groundY = options.groundY ?? 0;
   const timeOfDay = options.timeOfDay ?? "night";
-  const baseReach = options.beamLengthPx ?? 400;
+  const baseReach = options.beamLengthPx ?? 240;
   const pitchRad = state.pitchRad || 0;
   const bulb = visualSpec.headlightColor || DEFAULT_HEADLIGHT;
 
   const geom = CHASSIS_GEOMETRY[visualSpec.chassisId] || CHASSIS_GEOMETRY.jdm_hatch;
-  const pitchFactor = Math.max(0.75, Math.min(1.18, 1 - pitchRad * 6.5));
+  const pitchFactor = Math.max(0.76, Math.min(1.16, 1 - pitchRad * 6.0));
   const reach = Math.round(baseReach * pitchFactor);
   const startX = geom.bodyRight - 2;
 
@@ -999,73 +1000,85 @@ export function drawHeadlightGroundPool(ctx, visualSpec, state = {}, options = {
   ctx.globalCompositeOperation = "lighter";
 
   if (timeOfDay === "day") {
-    const dayReach = Math.round(Math.min(reach * 0.22, 64));
+    const dayReach = Math.round(Math.min(reach * 0.2, 42));
+    const dayGrad = ctx.createLinearGradient(startX, 0, startX + dayReach, 0);
+    dayGrad.addColorStop(0, `rgba(${bulb.poolRgb}, 0.1)`);
+    dayGrad.addColorStop(0.6, `rgba(${bulb.poolRgb}, 0.04)`);
+    dayGrad.addColorStop(1, `rgba(${bulb.poolRgb}, 0)`);
     drawFilledPolygon(
       ctx,
       [
         [startX, LOCAL_GROUND_Y - 3],
-        [startX + dayReach, LOCAL_GROUND_Y - 7],
-        [startX + dayReach, LOCAL_GROUND_Y + 5],
+        [startX + dayReach, LOCAL_GROUND_Y - 6],
+        [startX + dayReach, LOCAL_GROUND_Y + 4],
         [startX, LOCAL_GROUND_Y + 2]
       ],
-      `rgba(${bulb.poolRgb}, 0.08)`
+      dayGrad
     );
     ctx.restore();
     return;
   }
 
-  const farHalfH = Math.round(Math.min(28, 12 + reach * 0.045));
-  const nearHalfH = 7;
+  const farHalfH = Math.round(Math.min(18, 9 + reach * 0.038));
+  const nearHalfH = 6;
+
+  // Smoothly fading outer road ground pool (contained cleanly within lane)
+  const outerGrad = ctx.createLinearGradient(startX, 0, startX + reach, 0);
+  outerGrad.addColorStop(0, `rgba(${bulb.poolRgb}, 0.24)`);
+  outerGrad.addColorStop(0.38, `rgba(${bulb.poolRgb}, 0.16)`);
+  outerGrad.addColorStop(0.74, `rgba(${bulb.poolRgb}, 0.06)`);
+  outerGrad.addColorStop(1, `rgba(${bulb.poolRgb}, 0)`);
 
   drawFilledPolygon(
     ctx,
     [
       [startX, LOCAL_GROUND_Y - nearHalfH],
       [startX + reach, LOCAL_GROUND_Y - farHalfH],
-      [startX + reach, LOCAL_GROUND_Y + farHalfH - 4],
+      [startX + reach, LOCAL_GROUND_Y + farHalfH - 3],
       [startX, LOCAL_GROUND_Y + nearHalfH - 2]
     ],
-    `rgba(${bulb.poolRgb}, 0.14)`
+    outerGrad
   );
 
-  const midReach = Math.round(reach * 0.7);
-  const midHalfH = Math.round(nearHalfH + (farHalfH - nearHalfH) * 0.65);
+  // Smooth road-strike hot-spot directly ahead of front bumper
+  const hotStart = startX + Math.round(Math.min(16, reach * 0.07));
+  const hotEnd = startX + Math.round(Math.min(110, reach * 0.48));
+  const hotBoost = pitchRad > 0.005 ? 0.26 : 0.21;
+  const hotGrad = ctx.createLinearGradient(hotStart, 0, hotEnd, 0);
+  hotGrad.addColorStop(0, `rgba(${bulb.beamRgb}, ${hotBoost})`);
+  hotGrad.addColorStop(0.55, `rgba(${bulb.beamRgb}, ${(hotBoost * 0.55).toFixed(2)})`);
+  hotGrad.addColorStop(1, `rgba(${bulb.beamRgb}, 0)`);
+
   drawFilledPolygon(
     ctx,
     [
-      [startX + 4, LOCAL_GROUND_Y - nearHalfH + 1],
-      [startX + midReach, LOCAL_GROUND_Y - midHalfH + 3],
-      [startX + midReach, LOCAL_GROUND_Y + midHalfH - 6],
-      [startX + 4, LOCAL_GROUND_Y + nearHalfH - 3]
-    ],
-    `rgba(${bulb.poolRgb}, 0.16)`
-  );
-
-  const hotStart = startX + Math.round(Math.min(28, reach * 0.08));
-  const hotEnd = startX + Math.round(Math.min(165, reach * 0.42));
-  const hotBoost = pitchRad > 0.005 ? 0.25 : 0.2;
-  drawFilledPolygon(
-    ctx,
-    [
-      [hotStart, LOCAL_GROUND_Y - 5],
-      [hotEnd, LOCAL_GROUND_Y - 11],
-      [hotEnd, LOCAL_GROUND_Y + 7],
+      [hotStart, LOCAL_GROUND_Y - 4],
+      [hotEnd, LOCAL_GROUND_Y - 9],
+      [hotEnd, LOCAL_GROUND_Y + 6],
       [hotStart, LOCAL_GROUND_Y + 3]
     ],
-    `rgba(${bulb.beamRgb}, ${hotBoost})`
+    hotGrad
   );
 
-  const coreW = Math.max(18, Math.round((hotEnd - hotStart) * 0.55));
-  ctx.fillStyle = `rgba(255, 255, 255, ${(hotBoost * 0.55).toFixed(2)})`;
-  ctx.fillRect(hotStart + 8, LOCAL_GROUND_Y - 3, coreW, 4);
+  // Bright core contact glint fading cleanly out
+  const coreEnd = hotStart + Math.max(14, Math.round((hotEnd - hotStart) * 0.52));
+  const coreGrad = ctx.createLinearGradient(hotStart + 4, 0, coreEnd, 0);
+  coreGrad.addColorStop(0, `rgba(255, 255, 255, ${(hotBoost * 0.55).toFixed(2)})`);
+  coreGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = coreGrad;
+  ctx.fillRect(hotStart + 4, LOCAL_GROUND_Y - 2, coreEnd - (hotStart + 4), 3);
 
-  ctx.fillStyle = `rgba(${bulb.beamRgb}, 0.16)`;
+  // Subtle illuminated asphalt grain speckles fading with distance
+  const speckLimit = Math.round(reach * 0.68);
   const speckStep = scale >= 2 ? 12 : 16;
-  for (let sx = startX + 14; sx < startX + midReach - 8; sx += speckStep) {
-    const prog = (sx - startX) / Math.max(1, midReach);
-    const spread = Math.round(4 + prog * (midHalfH - 6));
+  for (let sx = startX + 12; sx < startX + speckLimit; sx += speckStep) {
+    const prog = (sx - startX) / Math.max(1, speckLimit);
+    const alpha = (1 - prog) * 0.16;
+    if (alpha < 0.02) continue;
+    ctx.fillStyle = `rgba(${bulb.beamRgb}, ${alpha.toFixed(2)})`;
+    const spread = Math.round(3 + prog * (farHalfH - 6));
     const yOff = ((sx * 7) % (spread * 2 + 1)) - spread;
-    ctx.fillRect(sx, LOCAL_GROUND_Y + yOff - 2, 4, 2);
+    ctx.fillRect(sx, LOCAL_GROUND_Y + yOff - 1, 4, 2);
   }
 
   ctx.restore();
@@ -1096,45 +1109,46 @@ function drawLighting(ctx, geom, headlightsOn, isBraking, timeOfDay, bulb, pitch
       ctx.fillRect(h.x - 3, h.y + Math.floor(h.h / 2), h.w + 9, 1);
       ctx.fillRect(h.x + Math.floor(h.w / 2), h.y - 3, 2, h.h + 6);
 
-      const pitchFactor = Math.max(0.75, Math.min(1.18, 1 - pitchRad * 6.5));
+      const pitchFactor = Math.max(0.76, Math.min(1.16, 1 - pitchRad * 6.0));
       const beamLen = Math.round(baseReach * pitchFactor);
-      const tiltPx = Math.round(pitchRad * 260);
+      const tiltPx = Math.round(pitchRad * 210);
       const bx = h.x + h.w;
       const by = h.y;
 
+      // Smoothly fading volumetric air cone (~40% shorter, natural taper)
+      const airGrad = ctx.createLinearGradient(bx, 0, bx + beamLen, 0);
+      airGrad.addColorStop(0, `rgba(${bulb.beamRgb}, 0.22)`);
+      airGrad.addColorStop(0.35, `rgba(${bulb.beamRgb}, 0.12)`);
+      airGrad.addColorStop(0.72, `rgba(${bulb.beamRgb}, 0.04)`);
+      airGrad.addColorStop(1, `rgba(${bulb.beamRgb}, 0)`);
+
       drawFilledPolygon(
         ctx,
         [
           [bx, by],
-          [bx + beamLen, Math.min(46, by - 14 + tiltPx)],
-          [bx + beamLen, Math.min(56, by + 26 + tiltPx)],
+          [bx + beamLen, Math.min(44, by - 9 + tiltPx)],
+          [bx + beamLen, Math.min(52, by + 20 + tiltPx)],
           [bx, by + h.h]
         ],
-        `rgba(${bulb.beamRgb}, 0.08)`
+        airGrad
       );
 
-      const midLen = Math.round(beamLen * 0.58);
-      drawFilledPolygon(
-        ctx,
-        [
-          [bx, by],
-          [bx + midLen, Math.min(44, by - 7 + Math.round(tiltPx * 0.6))],
-          [bx + midLen, Math.min(52, by + 18 + Math.round(tiltPx * 0.6))],
-          [bx, by + h.h]
-        ],
-        `rgba(${bulb.beamRgb}, 0.13)`
-      );
+      // Near high-intensity core ray fading smoothly out
+      const nearLen = Math.round(beamLen * 0.34);
+      const coreRayGrad = ctx.createLinearGradient(bx, 0, bx + nearLen, 0);
+      coreRayGrad.addColorStop(0, "rgba(255, 255, 255, 0.2)");
+      coreRayGrad.addColorStop(0.6, `rgba(${bulb.beamRgb}, 0.09)`);
+      coreRayGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
 
-      const nearLen = Math.round(beamLen * 0.26);
       drawFilledPolygon(
         ctx,
         [
           [bx, by + 1],
-          [bx + nearLen, by - 2 + Math.round(tiltPx * 0.3)],
-          [bx + nearLen, by + 11 + Math.round(tiltPx * 0.3)],
+          [bx + nearLen, by - 2 + Math.round(tiltPx * 0.35)],
+          [bx + nearLen, by + 9 + Math.round(tiltPx * 0.35)],
           [bx, by + h.h - 1]
         ],
-        "rgba(255, 255, 255, 0.14)"
+        coreRayGrad
       );
     } else {
       ctx.fillStyle = `rgba(${bulb.beamRgb}, 0.28)`;
@@ -1337,7 +1351,7 @@ export function drawPixelCar(ctx, visualSpec, state = {}, options = {}) {
   const timeOfDay = options.timeOfDay ?? "night";
   const lightSweep = options.lightSweep ?? 0;
   const lightIntensity = options.lightIntensity ?? 0;
-  const beamLengthPx = options.beamLengthPx ?? (scale >= 2 ? 125 : 400);
+  const beamLengthPx = options.beamLengthPx ?? (scale >= 2 ? 78 : 240);
   const drawGroundPoolInline = options.drawGroundPoolInline ?? true;
 
   if (drawGroundPoolInline && headlightsOn) {

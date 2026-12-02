@@ -1,3 +1,4 @@
+import { createSoundEngine } from "./audio/soundEngine.js";
 import { CONFIG } from "./config.js";
 import {
   createAIController,
@@ -34,6 +35,8 @@ const summaryWinner = document.getElementById("summaryWinner");
 const summaryNote = document.getElementById("summaryNote");
 const summaryPayout = document.getElementById("summaryPayout");
 const raceCareerBadge = document.getElementById("raceCareerBadge");
+const pReactionTime = document.getElementById("pReactionTime");
+const oReactionTime = document.getElementById("oReactionTime");
 const pQuarterTime = document.getElementById("pQuarterTime");
 const oQuarterTime = document.getElementById("oQuarterTime");
 const pZeroHundred = document.getElementById("pZeroHundred");
@@ -51,6 +54,34 @@ const btnShiftUp = document.getElementById("btnShiftUp");
 const btnNos = document.getElementById("btnNos");
 const btnRestart = document.getElementById("btnRestart");
 const btnRaceGarage = document.getElementById("btnRaceGarage");
+
+// Procedural Web Audio API Sound Engine
+const soundEngine = createSoundEngine();
+const muteToggleButtons = Array.from(document.querySelectorAll("[data-mute-toggle]"));
+
+function syncMuteButtons() {
+  const isMuted = soundEngine.isMuted();
+  for (const btn of muteToggleButtons) {
+    btn.textContent = isMuted ? "🔇" : "🔊";
+    btn.classList.toggle("is-muted", isMuted);
+    btn.setAttribute("aria-label", isMuted ? "Sesi Aç" : "Sesi Kapat");
+  }
+}
+
+for (const btn of muteToggleButtons) {
+  btn.addEventListener("click", () => {
+    soundEngine.toggleMute();
+    syncMuteButtons();
+  });
+}
+
+// Safely unlock/resume AudioContext on first user interaction
+const unlockAudioOnce = () => {
+  soundEngine.unlock();
+};
+window.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+window.addEventListener("keydown", unlockAudioOnce, { passive: true });
+syncMuteButtons();
 
 // Persistent Garage State
 const garageState = loadGarageState();
@@ -274,12 +305,56 @@ function showRaceSummary() {
     summaryChapter.textContent = `${chapter.title} (${chapter.league}) • Rakip: ${chapter.rivalName}`;
   }
 
-  pQuarterTime.textContent = formatSeconds(playerCar.finishTimeSec);
-  oQuarterTime.textContent = formatSeconds(opponentCar.finishTimeSec);
+  // Populate 400m Drag Time-Slip (Tepki Süresi, 0-100 km/s, 400m Süre, Bitiş Hızı)
+  const resetRowStyle = (el) => {
+    if (!el) return;
+    el.classList.remove("is-best", "is-foul");
+  };
+  [pReactionTime, oReactionTime, pZeroHundred, oZeroHundred, pQuarterTime, oQuarterTime, pTrapSpeed, oTrapSpeed].forEach(
+    resetRowStyle
+  );
+
+  if (pReactionTime) {
+    if (playerCar.falseStart) {
+      pReactionTime.textContent = "FAUL!";
+      pReactionTime.classList.add("is-foul");
+    } else {
+      pReactionTime.textContent = formatSeconds(playerCar.reactionTimeSec);
+    }
+  }
+  if (oReactionTime) {
+    if (opponentCar.falseStart) {
+      oReactionTime.textContent = "FAUL!";
+      oReactionTime.classList.add("is-foul");
+    } else {
+      oReactionTime.textContent = formatSeconds(opponentCar.reactionTimeSec);
+    }
+  }
+
   pZeroHundred.textContent = formatSeconds(playerCar.timeTo100Sec);
   oZeroHundred.textContent = formatSeconds(opponentCar.timeTo100Sec);
+  pQuarterTime.textContent = formatSeconds(playerCar.finishTimeSec);
+  oQuarterTime.textContent = formatSeconds(opponentCar.finishTimeSec);
   pTrapSpeed.textContent = formatSpeed(playerCar.finishSpeedKmh);
   oTrapSpeed.textContent = formatSpeed(opponentCar.finishSpeedKmh);
+
+  // Subtle green highlight for the winning split on each metric
+  if (!playerCar.falseStart && !opponentCar.falseStart && playerCar.reactionTimeSec !== null && opponentCar.reactionTimeSec !== null) {
+    if (playerCar.reactionTimeSec < opponentCar.reactionTimeSec) pReactionTime?.classList.add("is-best");
+    else if (opponentCar.reactionTimeSec < playerCar.reactionTimeSec) oReactionTime?.classList.add("is-best");
+  }
+  if (playerCar.timeTo100Sec !== null && opponentCar.timeTo100Sec !== null) {
+    if (playerCar.timeTo100Sec < opponentCar.timeTo100Sec) pZeroHundred.classList.add("is-best");
+    else if (opponentCar.timeTo100Sec < playerCar.timeTo100Sec) oZeroHundred.classList.add("is-best");
+  }
+  if (playerCar.finishTimeSec !== null && opponentCar.finishTimeSec !== null) {
+    if (playerCar.finishTimeSec < opponentCar.finishTimeSec) pQuarterTime.classList.add("is-best");
+    else if (opponentCar.finishTimeSec < playerCar.finishTimeSec) oQuarterTime.classList.add("is-best");
+  }
+  if (playerCar.finishSpeedKmh !== null && opponentCar.finishSpeedKmh !== null) {
+    if (playerCar.finishSpeedKmh > opponentCar.finishSpeedKmh) pTrapSpeed.classList.add("is-best");
+    else if (opponentCar.finishSpeedKmh > playerCar.finishSpeedKmh) oTrapSpeed.classList.add("is-best");
+  }
 
   summaryWinner.className = "summary-winner";
   summaryNote.textContent = "";
@@ -331,6 +406,7 @@ function showRaceSummary() {
   garageState.cash += payout;
   saveGarageState(garageState);
   garageUI.refresh();
+  soundEngine.playFinishChime(playerWon);
 
   summaryPayout.textContent = `${payoutReason}: +${formatCurrency(payout)}  |  Güncel Bakiye: ${formatCurrency(garageState.cash)}`;
   summaryOverlay.classList.remove("hidden");
@@ -340,12 +416,17 @@ function stepSimulation(dt) {
   const track = CONFIG.track;
   raceState.visualClockSec += dt;
 
+  const prevAmberLit = raceState.amberLit;
+  const prevPhase = raceState.phase;
+  const prevPlayerFoul = playerCar.falseStart;
+
   if (raceState.phase === "burnout") {
     raceState.phaseTimerSec += dt;
     if (raceState.phaseTimerSec >= track.burnoutWindowSec) {
       raceState.phase = "countdown";
       raceState.phaseTimerSec = 0;
       raceState.amberLit = 1;
+      soundEngine.playCountdownBeep(false);
     }
   } else if (raceState.phase === "countdown") {
     raceState.phaseTimerSec += dt;
@@ -354,12 +435,18 @@ function stepSimulation(dt) {
       track.amberCount,
       Math.floor(raceState.phaseTimerSec / track.amberIntervalSec) + 1
     );
+    if (raceState.amberLit > prevAmberLit) {
+      soundEngine.playCountdownBeep(false);
+    }
 
     if (raceState.phaseTimerSec >= totalCountdown) {
       raceState.phase = "racing";
       raceState.phaseTimerSec = 0;
       raceState.greenLit = true;
       raceState.raceClockSec = 0;
+      if (prevPhase !== "racing") {
+        soundEngine.playCountdownBeep(true);
+      }
     }
   } else if (raceState.phase === "racing") {
     raceState.raceClockSec += dt;
@@ -371,13 +458,18 @@ function stepSimulation(dt) {
   stepCarPhysics(playerCar, playerControls, raceState, dt, CONFIG);
   stepCarPhysics(opponentCar, aiControls, raceState, dt, CONFIG);
 
+  if (!prevPlayerFoul && playerCar.falseStart) {
+    soundEngine.playFoulBuzz();
+  }
+
   recordSkidmark(playerCar, "player");
   recordSkidmark(opponentCar, "opponent");
 
-  // Emit bright exhaust spark particles on backfire shifts & rev-limiter bounces
+  // Emit bright exhaust spark particles & backfire audio on shifts / rev-limiter bounces
   if (playerCar.sparkBurstPending) {
     playerCar.sparkBurstPending = false;
     emitExhaustSparks(playerCar, 360);
+    soundEngine.playBackfirePop();
   }
   if (opponentCar.sparkBurstPending) {
     opponentCar.sparkBurstPending = false;
@@ -425,6 +517,7 @@ function setAppMode(nextMode) {
   if (appMode === "race") {
     resetRace();
   } else {
+    soundEngine.silenceLoops();
     garageUI.refresh();
   }
 }
@@ -512,15 +605,26 @@ window.addEventListener("keyup", (e) => {
   syncButtonHighlights();
 });
 
-window.addEventListener("blur", () => clearAllInputs());
+window.addEventListener("blur", () => {
+  clearAllInputs();
+  soundEngine.silenceLoops();
+});
 
 // =========================================================================
 // TOUCH / POINTER CONTROLS (RACE MODE)
 // =========================================================================
 function triggerPlayerShift(delta) {
+  const prevGear = playerCar.gear;
+  const prevRpm = playerCar.rpm;
+  const maxRpm = playerCar.vehicleCfg?.redlineRpm || CONFIG.vehicle.redlineRpm;
   const result = requestShift(playerCar, delta, CONFIG);
-  if (result === "perfect" && raceState?.camera) {
-    raceState.camera.punchOffsetPx = -12;
+  if (result) {
+    if (delta > 0 && prevGear >= 1 && prevRpm > 3200) {
+      soundEngine.playBovChirp(prevRpm / maxRpm);
+    }
+    if (result === "perfect" && raceState?.camera) {
+      raceState.camera.punchOffsetPx = -12;
+    }
   }
 }
 function flashButton(btn) {
@@ -600,6 +704,19 @@ function gameLoop(nowMs) {
       stepSimulation(fixedDt);
       accumulatorSec -= fixedDt;
     }
+    const ctrl = getPlayerControls();
+    soundEngine.updateContinuous({
+      active: !raceState.summaryShown,
+      chassisId: playerCar.visualSpec?.chassisId || garageState.selectedChassis,
+      rpm: playerCar.rpm,
+      maxRpm: playerCar.vehicleCfg?.redlineRpm || CONFIG.vehicle.redlineRpm,
+      throttle: ctrl.throttle,
+      wheelSpin: playerCar.wheelSpin,
+      isBurningOut: playerCar.isBurningOut,
+      nosActive: playerCar.nosActive,
+      turboLevel: garageState.upgrades?.engineTurbo || 0,
+      isWinter: garageState.environment?.season === "winter"
+    });
     renderFrame(ctx, playerCar, opponentCar, raceState, CONFIG, garageState.environment);
   } else {
     accumulatorSec = 0;

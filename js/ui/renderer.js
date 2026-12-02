@@ -62,6 +62,67 @@ const ASPHALT_SPECKS = Array.from({ length: 42 }, (_, i) => ({
   light: i % 2 === 0
 }));
 
+// Deterministic trackside pixel-art spectators placed in exact track meters (locked 1:1 to barriers)
+const SUMMER_SHIRTS = ["#38bdf8", "#f43f5e", "#facc15", "#22c55e", "#f8fafc", "#fb923c", "#a855f7", "#14b8a6"];
+const WINTER_JACKETS = ["#1e3a5f", "#7f1d1d", "#14532d", "#334155", "#78350f", "#115e59", "#4c1d95", "#3f3f46"];
+const WINTER_BEANIES = ["#ef4444", "#38bdf8", "#facc15", "#22c55e", "#f8fafc", "#f97316", "#c084fc"];
+const SKIN_TONES = ["#f1c27d", "#e0ac69", "#c68642", "#ffdbac"];
+const HAIR_COLORS = ["#0f172a", "#3b2314", "#713f12", "#475569"];
+
+function buildSpectators() {
+  const list = [];
+  let idx = 0;
+
+  const pushSpec = (posM, zone) => {
+    const seed = idx * 73 + 19;
+    list.push({
+      posM,
+      zone, // 'start' | 'mid' | 'finish'
+      heightOffset: (seed % 3) - 1, // -1, 0, +1 px height variety
+      shirtIdx: seed % SUMMER_SHIRTS.length,
+      jacketIdx: (seed + 3) % WINTER_JACKETS.length,
+      beanieIdx: (seed + 5) % WINTER_BEANIES.length,
+      skinIdx: seed % SKIN_TONES.length,
+      hairIdx: (seed + 2) % HAIR_COLORS.length,
+      hasCap: seed % 4 === 0,
+      hasScarf: seed % 2 === 0,
+      phase: (seed * 0.61) % (Math.PI * 2),
+      flashSeed: (seed * 1.37) % 17.0,
+      cheerBias: seed % 3 !== 0
+    });
+    idx++;
+  };
+
+  // 1. Dense start-line crowd (-4.5m to 26m)
+  for (let i = 0; i < 26; i++) {
+    const posM = -4.5 + i * 1.18 + ((i * 17) % 5) * 0.08;
+    // Leave tiny clear gap right at 0m start gantry pillar (~3.0m)
+    if (Math.abs(posM - 3.1) < 0.7) continue;
+    pushSpec(posM, "start");
+  }
+
+  // 2. Spaced mid-track spectator groups along barriers
+  const midClusters = [56, 98, 146, 198, 248, 298, 344];
+  for (let c = 0; c < midClusters.length; c++) {
+    const startM = midClusters[c];
+    const count = 5 + (c % 2);
+    for (let j = 0; j < count; j++) {
+      pushSpec(startM + j * 1.35 + ((j * 11) % 3) * 0.12, "mid");
+    }
+  }
+
+  // 3. Dense finish-line crowd (374m to 415m)
+  for (let i = 0; i < 28; i++) {
+    const posM = 374 + i * 1.48 + ((i * 13) % 4) * 0.09;
+    if (Math.abs(posM - 403.3) < 0.8) continue;
+    pushSpec(posM, "finish");
+  }
+
+  return list;
+}
+
+const SPECTATORS = buildSpectators();
+
 function worldToScreenX(meters, cameraM) {
   return Math.round(PLAYER_ANCHOR_X + (meters - cameraM) * PIXELS_PER_METER);
 }
@@ -331,9 +392,128 @@ function drawFarHorizonLayer(ctx, W, cameraM, env, pal, clockSec) {
 }
 
 /**
- * Layer 3: Mid-Ground Trackside Parallax (warehouses, barriers, snowbanks, gantry, markers, streetlights).
+ * Draws pixel-art spectators behind the top concrete barrier (locked 1:1 to world meters).
  */
-function drawMidGroundLayer(ctx, W, cameraM, env, pal, config) {
+function drawSpectators(ctx, W, cameraM, playerCar, raceState, env) {
+  const isNight = env.timeOfDay === "night";
+  const isWinter = env.season === "winter";
+  const clockSec = raceState.visualClockSec || 0;
+  const barrierTopY = 196;
+
+  for (const sp of SPECTATORS) {
+    const sx = worldToScreenX(sp.posM, cameraM);
+    if (sx < -16 || sx > W + 16) continue;
+
+    // Determine excitement level (arm waving / cheering at launch, nearby pass, or finish)
+    const distToPlayer = Math.abs(sp.posM - playerCar.positionM);
+    const launchExcitement =
+      sp.zone === "start" &&
+      (raceState.phase === "burnout" ||
+        raceState.phase === "countdown" ||
+        (raceState.phase === "racing" && raceState.raceClockSec < 3.5));
+    const finishExcitement =
+      sp.zone === "finish" && (playerCar.positionM > 345 || raceState.phase === "finished");
+    const passExcitement = distToPlayer < 18 && playerCar.speedMs > 5;
+    const isCheering = sp.cheerBias && (launchExcitement || finishExcitement || passExcitement);
+
+    // Subtle pixel idle bobbing or faster cheering hop
+    const bob = isCheering
+      ? Math.round(Math.abs(Math.sin(clockSec * 9.5 + sp.phase)) * 2)
+      : Math.sin(clockSec * 2.4 + sp.phase) > 0.65
+      ? 1
+      : 0;
+
+    const baseY = barrierTopY + 2 - bob + sp.heightOffset;
+    const torsoColor = isWinter ? WINTER_JACKETS[sp.jacketIdx] : SUMMER_SHIRTS[sp.shirtIdx];
+    const skinColor = SKIN_TONES[sp.skinIdx];
+    const hairColor = HAIR_COLORS[sp.hairIdx];
+
+    // Subtle darkening at night so silhouettes blend naturally with the night track
+    // Torso (stands directly behind concrete barrier)
+    ctx.fillStyle = torsoColor;
+    ctx.fillRect(sx - 3, baseY - 10, 7, 10);
+    // Subtle dark jacket/shirt side shading
+    ctx.fillStyle = isNight ? "rgba(4, 8, 18, 0.32)" : "rgba(15, 23, 42, 0.16)";
+    ctx.fillRect(sx - 3, baseY - 10, 2, 10);
+
+    // Winter scarf around neck
+    if (isWinter && sp.hasScarf) {
+      ctx.fillStyle = WINTER_BEANIES[(sp.beanieIdx + 2) % WINTER_BEANIES.length];
+      ctx.fillRect(sx - 3, baseY - 11, 7, 2);
+    }
+
+    // Arms (raised & waving when cheering; resting at sides when idle)
+    const armColor = isWinter ? torsoColor : skinColor;
+    if (isCheering) {
+      const waveToggle = Math.sin(clockSec * 12 + sp.phase) >= 0;
+      ctx.fillStyle = armColor;
+      // Left arm up
+      ctx.fillRect(sx - 5, baseY - (waveToggle ? 15 : 13), 2, 6);
+      // Right arm alternating
+      ctx.fillRect(sx + 4, baseY - (waveToggle ? 13 : 16), 2, 6);
+      if (!isWinter) {
+        // Short sleeve shoulder
+        ctx.fillStyle = torsoColor;
+        ctx.fillRect(sx - 5, baseY - 10, 2, 3);
+        ctx.fillRect(sx + 4, baseY - 10, 2, 3);
+      }
+    } else {
+      ctx.fillStyle = armColor;
+      ctx.fillRect(sx - 4, baseY - 9, 1, 6);
+      ctx.fillRect(sx + 4, baseY - 9, 1, 6);
+    }
+
+    // Head
+    ctx.fillStyle = skinColor;
+    ctx.fillRect(sx - 2, baseY - 15, 5, 5);
+
+    // Hair / Cap (Summer) or Knit Beanie with pom-pom (Winter)
+    if (isWinter) {
+      const beanieCol = WINTER_BEANIES[sp.beanieIdx];
+      ctx.fillStyle = beanieCol;
+      ctx.fillRect(sx - 2, baseY - 17, 5, 3);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(sx, baseY - 18, 2, 1); // Pom-pom
+    } else if (sp.hasCap) {
+      ctx.fillStyle = SUMMER_SHIRTS[(sp.shirtIdx + 3) % SUMMER_SHIRTS.length];
+      ctx.fillRect(sx - 2, baseY - 17, 5, 2);
+      ctx.fillRect(sx + 1, baseY - 16, 3, 1); // Cap brim
+    } else {
+      ctx.fillStyle = hairColor;
+      ctx.fillRect(sx - 2, baseY - 16, 5, 2);
+    }
+
+    // Subtle night rim shade over character
+    if (isNight) {
+      ctx.fillStyle = "rgba(6, 10, 20, 0.22)";
+      ctx.fillRect(sx - 3, baseY - 17, 7, 17);
+    }
+
+    // Occasional Phone / Camera Flashes in Night (Gece) mode!
+    if (isNight) {
+      const flashCycle = (clockSec * 1.15 + sp.flashSeed) % 7.5;
+      const activeZone = launchExcitement || finishExcitement || distToPlayer < 26;
+      if (activeZone && flashCycle < 0.14) {
+        const fx = sx + 4;
+        const fy = baseY - 13;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = "rgba(224, 242, 254, 0.55)";
+        ctx.fillRect(fx - 4, fy - 4, 9, 9);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(fx - 1, fy - 1, 3, 3);
+        ctx.fillRect(fx - 6, fy, 13, 1);
+        ctx.fillRect(fx, fy - 6, 1, 13);
+        ctx.restore();
+      }
+    }
+  }
+}
+
+/**
+ * Layer 3: Mid-Ground Trackside Parallax (warehouses, spectators, barriers, snowbanks, gantry, markers, streetlights).
+ */
+function drawMidGroundLayer(ctx, W, cameraM, env, pal, config, playerCar, raceState) {
   const isNight = env.timeOfDay === "night";
   const isWinter = env.season === "winter";
   const trackLen = config.track.lengthM;
@@ -377,6 +557,9 @@ function drawMidGroundLayer(ctx, W, cameraM, env, pal, config) {
       }
     }
   }
+
+  // Pixel-Art Spectators standing right behind the top safety barrier (1:1 locked to track meters)
+  drawSpectators(ctx, W, cameraM, playerCar, raceState, env);
 
   // Trackside Concrete Barriers & Guardrails
   ctx.fillStyle = pal.guardrail;
@@ -712,14 +895,14 @@ export function drawTrack(ctx, cameraM, playerCar, opponentCar, raceState, confi
   const W = config.canvas.width;
   const pal = getSkyPalette(env);
 
-  // Precompute active headlight beam projections so distance signs & lane markings illuminate as beams sweep over them
+  // Precompute active headlight beam projections (~40% shorter natural beam reach)
   const beamSources = [playerCar, opponentCar].map((car) => {
     const sx = worldToScreenX(car.positionM, cameraM);
-    const pitchFactor = Math.max(0.75, Math.min(1.18, 1 - (car.pitchRad || 0) * 6.5));
+    const pitchFactor = Math.max(0.76, Math.min(1.16, 1 - (car.pitchRad || 0) * 6.0));
     const bulb = car.visualSpec?.headlightColor;
     return {
       frontX: sx + 56,
-      reachPx: Math.round(405 * pitchFactor),
+      reachPx: Math.round(240 * pitchFactor),
       beamRgb: bulb ? bulb.beamRgb : "254, 230, 165"
     };
   });
@@ -727,7 +910,7 @@ export function drawTrack(ctx, cameraM, playerCar, opponentCar, raceState, confi
 
   drawSkyLayer(ctx, W, cameraM, env, pal, raceState.visualClockSec);
   drawFarHorizonLayer(ctx, W, cameraM, env, pal, raceState.visualClockSec);
-  drawMidGroundLayer(ctx, W, cameraM, env, pal, trackConfig);
+  drawMidGroundLayer(ctx, W, cameraM, env, pal, trackConfig, playerCar, raceState);
   drawAsphaltLayer(ctx, W, cameraM, env, pal, raceState, trackConfig);
 
   // Project Layer 3 Headlight Ground Illumination Pools directly onto the asphalt ahead of both cars
@@ -737,7 +920,7 @@ export function drawTrack(ctx, cameraM, playerCar, opponentCar, raceState, confi
     groundY: 272,
     timeOfDay: env.timeOfDay,
     headlightsOn: true,
-    beamLengthPx: 405
+    beamLengthPx: 240
   });
   drawHeadlightGroundPool(ctx, playerCar.visualSpec, playerCar, {
     scale: 1,
@@ -745,7 +928,7 @@ export function drawTrack(ctx, cameraM, playerCar, opponentCar, raceState, confi
     groundY: 360,
     timeOfDay: env.timeOfDay,
     headlightsOn: true,
-    beamLengthPx: 405
+    beamLengthPx: 240
   });
 
   drawTopProgressBar(ctx, W, playerCar, opponentCar, raceState, env, config);
@@ -833,7 +1016,10 @@ export function drawChristmasTree(ctx, raceState, playerCar) {
   } else if (raceState.phase === "racing") {
     statusText = "KALK!";
     statusColor = "#4ade80";
-    subText = "Yeşil vites ışığında Vites +";
+    subText =
+      playerCar.reactionTimeSec !== null
+        ? `Tepki Süresi: ${playerCar.reactionTimeSec.toFixed(3)} sn`
+        : "Yeşil vites ışığında Vites +";
   }
 
   if (statusText) {
@@ -888,7 +1074,7 @@ export function drawCar(ctx, car, cameraM, laneGroundY, label, clockSec, env, co
       timeOfDay: env.timeOfDay,
       lightSweep,
       lightIntensity,
-      beamLengthPx: 405,
+      beamLengthPx: 240,
       drawGroundPoolInline: false
     }
   );

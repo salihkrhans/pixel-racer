@@ -835,7 +835,7 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
           clockSec: preview.clockSec,
           headlightsOn: true,
           timeOfDay: env.timeOfDay,
-          beamLengthPx: 140,
+          beamLengthPx: 84,
           lightSweep: Math.sin(preview.clockSec * 0.65) * 0.6,
           lightIntensity: env.timeOfDay === "night" ? 0.55 : 0.35
         }
@@ -938,7 +938,7 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
           clockSec: preview.clockSec,
           headlightsOn: preview.headlightsOn,
           timeOfDay: env.timeOfDay,
-          beamLengthPx: 135,
+          beamLengthPx: 80,
           lightSweep: Math.sin(preview.clockSec * 0.75) * 0.55,
           lightIntensity: 0.45
         }

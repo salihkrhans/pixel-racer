@@ -33,6 +33,7 @@
             <span class="cash-label">BAKİYE</span>
             <strong id="menuCash">25.000 ₺</strong>
           </div>
+          <button id="btnMuteMenu" class="mute-btn" type="button" data-mute-toggle aria-label="Sesi Kapat" title="Sesi Aç / Kapat">🔊</button>
         </div>
       </header>
 
@@ -123,6 +124,7 @@
         <div class="race-badges-right">
           <div id="raceCareerBadge" class="race-career-badge">1. Liman Tayfası • Kaptan Deniz</div>
           <div id="raceEnvBadge" class="race-env-badge">Yaz Gece • Asfalt 28°C</div>
+          <button id="btnMuteRace" class="mute-btn compact" type="button" data-mute-toggle aria-label="Sesi Kapat" title="Sesi Aç / Kapat">🔊</button>
         </div>
       </div>
 
@@ -131,6 +133,7 @@
 
         <section id="summaryOverlay" class="summary-overlay hidden" aria-live="polite">
           <div class="summary-card">
+            <div class="timeslip-kicker">400M DRAG ZAMAN FİŞİ</div>
             <div id="summaryChapter" class="summary-chapter">1. Liman Tayfası • Kaptan Deniz</div>
             <h2 id="summaryWinner" class="summary-winner">YARIŞ BİTTİ</h2>
             <p id="summaryNote" class="summary-note"></p>
@@ -141,14 +144,19 @@
                 <span>RAKİP</span>
               </div>
               <div class="summary-row">
-                <span>400m Süresi</span>
-                <strong id="pQuarterTime">-</strong>
-                <strong id="oQuarterTime">-</strong>
+                <span>Tepki Süresi</span>
+                <strong id="pReactionTime">-</strong>
+                <strong id="oReactionTime">-</strong>
               </div>
               <div class="summary-row">
                 <span>0-100 km/s</span>
                 <strong id="pZeroHundred">-</strong>
                 <strong id="oZeroHundred">-</strong>
+              </div>
+              <div class="summary-row">
+                <span>400m Süre</span>
+                <strong id="pQuarterTime">-</strong>
+                <strong id="oQuarterTime">-</strong>
               </div>
               <div class="summary-row">
                 <span>Bitiş Hızı</span>
