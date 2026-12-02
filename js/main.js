@@ -469,7 +469,7 @@ function stepSimulation(dt) {
   if (playerCar.sparkBurstPending) {
     playerCar.sparkBurstPending = false;
     emitExhaustSparks(playerCar, 360);
-    soundEngine.playBackfirePop();
+    soundEngine.playBackfirePop(playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId);
   }
   if (opponentCar.sparkBurstPending) {
     opponentCar.sparkBurstPending = false;
@@ -524,6 +524,7 @@ function setAppMode(nextMode) {
 
 const garageUI = createGarageUI({
   garageState,
+  soundEngine,
   onNavigateRace: () => setAppMode("race"),
   onNavigateMenu: () => setAppMode("menu"),
   onStateChanged: () => {}
@@ -620,7 +621,11 @@ function triggerPlayerShift(delta) {
   const result = requestShift(playerCar, delta, CONFIG);
   if (result) {
     if (delta > 0 && prevGear >= 1 && prevRpm > 3200) {
-      soundEngine.playBovChirp(prevRpm / maxRpm);
+      soundEngine.playBovChirp(
+        prevRpm / maxRpm,
+        playerCar.visualSpec?.chassisId || garageState.selectedChassis,
+        playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId
+      );
     }
     if (result === "perfect" && raceState?.camera) {
       raceState.camera.punchOffsetPx = -12;
@@ -708,6 +713,7 @@ function gameLoop(nowMs) {
     soundEngine.updateContinuous({
       active: !raceState.summaryShown,
       chassisId: playerCar.visualSpec?.chassisId || garageState.selectedChassis,
+      exhaustId: playerCar.visualSpec?.exhaustId || garageState.visuals.exhaustId,
       rpm: playerCar.rpm,
       maxRpm: playerCar.vehicleCfg?.redlineRpm || CONFIG.vehicle.redlineRpm,
       throttle: ctrl.throttle,

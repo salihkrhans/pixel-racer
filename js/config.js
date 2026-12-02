@@ -320,9 +320,9 @@ export const INTERCOOLER_OPTIONS = [
 ];
 
 export const EXHAUST_OPTIONS = [
-  { id: "stock", name: "Stok", desc: "Fabrika çıkışı susturucu", price: 0, torqueBonus: 1.0 },
-  { id: "ti_single", name: "Titanyum Tek", desc: "Yanık uçlu + %2 akış", price: 1600, torqueBonus: 1.02 },
-  { id: "dual_pipe", name: "Çift Çıkış", desc: "Agresif çift boru + %4 akış", price: 2900, torqueBonus: 1.04 }
+  { id: "stock", name: "Stok", desc: "Sessiz & tok fabrika susturucu", price: 0, torqueBonus: 1.0 },
+  { id: "ti_single", name: "Titanyum Tek", desc: "Metalik tiz ton, patlama + %2 akış", price: 1600, torqueBonus: 1.02 },
+  { id: "dual_pipe", name: "Çift Çıkış", desc: "Derin bas, agresif çatırtı + %4 akış", price: 2900, torqueBonus: 1.04 }
 ];
 
 export const PERFORMANCE_UPGRADES = {

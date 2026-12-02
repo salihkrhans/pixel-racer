@@ -24,7 +24,7 @@ import {
 import { drawPixelCar } from "./carRenderer.js";
 import { drawGarageBackdrop } from "./renderer.js";
 
-export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, onStateChanged }) {
+export function createGarageUI({ garageState, soundEngine, onNavigateRace, onNavigateMenu, onStateChanged }) {
   const garageCanvas = document.getElementById("garageCanvas");
   const garageCtx = garageCanvas.getContext("2d");
   const menuCanvas = document.getElementById("menuCanvas");
@@ -859,6 +859,9 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
           dyno.running = false;
           dyno.hasResult = true;
           preview.backfireTimer = 0.28;
+          if (soundEngine) {
+            soundEngine.playBackfirePop(garageState.visuals.exhaustId);
+          }
 
           const runBtn = document.getElementById("btnRunDyno");
           const maxHpEl = document.getElementById("dynoMaxHp");
@@ -905,8 +908,25 @@ export function createGarageUI({ garageState, onNavigateRace, onNavigateMenu, on
         preview.pitchRad += (targetPitch - preview.pitchRad) * Math.min(1, dt * 10);
       }
 
-      const showRollers = activeTab === "dyno" || dyno.running;
       const env = garageState.environment || { timeOfDay: "night", season: "summer" };
+      if (soundEngine) {
+        const audioActive = dyno.running || preview.revHeld || preview.rpm > v.idleRpm + 110;
+        soundEngine.updateContinuous({
+          active: audioActive,
+          chassisId: garageState.selectedChassis,
+          exhaustId: garageState.visuals.exhaustId,
+          rpm: preview.rpm,
+          maxRpm: v.redlineRpm,
+          throttle: dyno.running || preview.revHeld,
+          wheelSpin: dyno.running ? wheelSpin * 0.45 : 0,
+          isBurningOut: false,
+          nosActive: false,
+          turboLevel: garageState.upgrades?.engineTurbo || 0,
+          isWinter: env.season === "winter"
+        });
+      }
+
+      const showRollers = activeTab === "dyno" || dyno.running;
       drawGarageBackdrop(garageCtx, garageCanvas.width, garageCanvas.height, {
         floorY: 178,
         showDynoRollers: showRollers,
